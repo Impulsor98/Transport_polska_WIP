@@ -19,7 +19,7 @@ M={'Warszawa Zachodnia':'F0','Warszawa Wschodnia':('P0:300','Warszawa, Dworzec W
 'Stopnica, Piotrowskiego':('O112.26,173.82','Stopnica, ul. Piotrowskiego'),'Szczucin, Rynek':'M','Dąbrowa Tarnowska, Joselewicza':('P8:702','Dąbrowa Tarnowska, ul. Joselewicza'),'Tarnów, dworzec':'F175','Czchów':'F110','Łososina Dolna':('O90.8,251.38','Łososina Dolna, centrum'),'Nowy Sącz, dworzec':'F81','Łabowa':('O106.56,275.2','Łabowa, centrum'),'Krynica-Zdrój, centrum':'F82','Krynica-Zdrój, dworzec PKP':('O113.54,288.33','Krynica-Zdrój, dworzec'),
 'Rawa Mazowiecka, dworzec':('P12:135','Rawa Mazowiecka, dworzec autobusowy',1),'Tomaszów Mazowiecki, dworzec':('P12:373','Tomaszów Mazowiecki, dworzec autobusowy',1),'Piotrków Trybunalski, dworzec':('O26.48,65.61','Piotrków Trybunalski, dworzec autobusowy'),'Bełchatów, węzeł przesiadkowy':'M','Osjaków, zajazd':'M','Wieluń, dworzec':'F155','Wieruszów, Wrocławska':('O-79.04,78.3','Wieruszów, dworzec autobusowy'),'Kępno, Broniewskiego':('O-90.39,80.02','Kępno, ul. Broniewskiego'),'Syców, Kolejowa':'M','Oleśnica, dworzec':('P15:0','Oleśnica, dworzec autobusowy',1),'Wrocław, dworzec':'F3',
 'Ząbkowice Śląskie, dworzec':('P82:8','Ząbkowice Śląskie, al. Niepodległości'),'Kłodzko, plac Jedności':'M','Kłodzko, Kościuszki':'F61','Polanica-Zdrój, dworzec':'F84','Szczytna, Sienkiewicza':('O-195.51,176.74','Szczytna, ul. Sienkiewicza'),'Duszniki-Zdrój':'F146','Kudowa-Zdrój, Główna':'F85','Kudowa-Zdrój, 1 Maja':'M',
-'Warszawa Bonifraterska':('O116.36,-28.76','Warszawa, ul. Bonifraterska'),'Warszawa Rondo Starzyńskiego':('P0:907','Warszawa, Rondo Starzyńskiego'),'Legionowo, Sielankowa':('P0:1038','Legionowo, ul. Sielankowa'),'Pułtusk, Nowy Rynek':'F273','Maków Mazowiecki, Moniuszki':'M','Maków Mazowiecki, Przasnyska':'M','Szczuki, Krasiniec':'M','Przasnysz, dworzec':('O108.58,-113.38','Przasnysz, dworzec autobusowy'),'Chorzele, dworzec':('O109.48,-140.64','Chorzele, plac Dworcowy'),'Wielbark, Jagiełły':'M','Szczytno, dworzec':('P11:166','Szczytno, dworzec',1),'Dźwierzuty, Sienkiewicza':'M','Biskupiec, dworzec':('P11:5','Biskupiec, dworzec autobusowy',1),'Sorkwity':('P11:781','Sorkwity'),'Mrągowo, dworzec':'F114','Warszawa Gdańska':('O116.2,-28.75','Warszawa, Dworzec Gdański'),'Warszawa Białołęka-Ratusz':('P0:10','Warszawa, Białołęka-Ratusz'),
+'Warszawa Bonifraterska':('O116.365,-28.756','Warszawa, ul. Bonifraterska'),'Warszawa Rondo Starzyńskiego':('P0:907','Warszawa, Rondo Starzyńskiego'),'Legionowo, Sielankowa':('P0:1038','Legionowo, ul. Sielankowa'),'Pułtusk, Nowy Rynek':'F273','Maków Mazowiecki, Moniuszki':'M','Maków Mazowiecki, Przasnyska':'M','Szczuki, Krasiniec':'M','Przasnysz, dworzec':('O108.58,-113.38','Przasnysz, dworzec autobusowy'),'Chorzele, dworzec':('O109.48,-140.64','Chorzele, plac Dworcowy'),'Wielbark, Jagiełły':'M','Szczytno, dworzec':('P11:166','Szczytno, dworzec',1),'Dźwierzuty, Sienkiewicza':'M','Biskupiec, dworzec':('P11:5','Biskupiec, dworzec autobusowy',1),'Sorkwity':('P11:781','Sorkwity'),'Mrągowo, dworzec':'F114','Warszawa Gdańska':('O116.175,-28.739','Warszawa, Dworzec Gdański'),'Warszawa Białołęka-Ratusz':('P0:10','Warszawa, Białołęka-Ratusz'),
 'Zegrze Południowe':('P0:2333','Zegrze Południowe'),'Zegrze, Juzistek':'M','Laski':'M','Stary Szelków':'M','Łaś':'M','Różan, Przemysłowa':'F277','Młynarze':'M','Ostrołęka, Grabowo':('O153.42,-119.4','Ostrołęka, Grabowo'),'Ostrołęka, Mostowa':('O155.71,-121.16','Ostrołęka, ul. Mostowa'),'Ostrołęka, dworzec':'F113','Kadzidło, dworzec':'M','Łyse':('O154.95,-151.96','Łyse'),'Myszyniec, dworzec':'F276','Rozogi, Rynek':'M','Spychowo':'M','Stare Kiełbonki':('P11:822','Stare Kiełbonki'),'Mojtyny':('P11:819','Mojtyny'),'Nawiady':('P11:387','Nawiady'),'Piecki, Zwycięstwa':('P11:53','Piecki, ul. Zwycięstwa'),'Szestno':'M','Wilkowo':'M','Kętrzyn, Dworcowa':'M',
 'Serock, centrum':('O121.27,-57.33','Serock, centrum'),'Bogate':'M','Szczytno, Pasymska':('P61:43','Szczytno, ul. Pasymska'),'Pasym, Rynek':('P11:426','Pasym, Rynek'),'Olsztyn, dworzec':'F45','Legionowo, Sobieskiego':('P0:898','Legionowo, ul. Sobieskiego'),'Legionowo, osiedle Piaski':('P0:1111','Legionowo, osiedle Piaski'),
 'Babsk':('O71.85,18.05','Babsk'),'Zubki Duże':'M','Wólka Jagielczyńska':'M','Czerniewice':'M','Lechów':'M','Emilianów':'M','Lubochnia Dworska, Tomaszowska':('P32:338','Lubochnia, ul. Tomaszowska'),
@@ -85,6 +85,27 @@ def way(a,b):
     g=[t]
     while g[-1]!=s:g.append(pv[g[-1]])
     return D[t]+d1+d2,[PT[x] for x in g[::-1]]
+# dokładna siatka: węzły co do metra, bez sklejania sąsiednich ulic; zgrubna wyżej zostaje na wypadek przerw w danych
+GP=[];GN={};GA=C.defaultdict(dict);PRZ=np.array([st[i][1:3] for i in sorted(set(ID.values()))]);kp=cKDTree(PRZ)
+def gn(x):
+    k=(round(x[0]*1000),round(x[1]*1000))
+    if k not in GN:GN[k]=len(GP);GP.append(x)
+    return GN[k]
+for w in pickle.load(open('drogi.pkl','rb')):
+    bl=np.isfinite(kp.query(np.array(w),distance_upper_bound=.6)[0]);l=gn(w[0])
+    for n,(p,x) in enumerate(zip(w,w[1:])):
+        d=math.dist(p,x);m=int(d//.03) if bl[n] or bl[n+1] else 0
+        for z in [(p[0]+(x[0]-p[0])*i/(m+1),p[1]+(x[1]-p[1])*i/(m+1)) for i in range(1,m+1)]+[x]:
+            n_=gn(z)
+            if n_!=l:d=math.dist(GP[n_],GP[l]);GA[l][n_]=GA[n_][l]=d;l=n_
+gt=cKDTree(GP)
+def dokl(a,b,mx):
+    """najkrótsza droga w dokładnej siatce, nie dłuższa niż mx; None, gdy jej nie ma"""
+    global PT,adj,kt
+    z=PT,adj,kt;PT,adj,kt=GP,GA,gt
+    try:w=way(a,b)
+    finally:PT,adj,kt=z
+    return w if w and w[0]<=mx else None
 mm=lambda s:int(s[:2])*60+int(s[3:]);bit=lambda d:1<<d # dzień 0 = 29.12.2026
 ALL=(1<<31)-1;NOT={'a':0,'b':bit(3),'c':bit(3),'d':bit(3),'n':bit(2)}  # 1.I i 31.XII; święta spoza rozkładu mapy pomijamy
 runs=C.defaultdict(lambda:C.defaultdict(dict));used=set();v_=[]
@@ -102,19 +123,22 @@ for kod,k,dni,l in T:
         for n in range(1,len(q)):tm+=[q[n][1]-q[n-1][2]]+([q[n][2]-q[n][1]] if n<len(q)-1 else [])
         assert min(tm)>=0;runs[tuple(x[0] for x in q)][tuple(tm)][q[0][2]]=m
         for a,b in zip(q,q[1:]):used.add((min(a[0],b[0]),max(a[0],b[0])));v_.append((a[0],b[0],b[1]-a[2],kod+k))
-tr=Rj['tracks'];km=Rj['km'];XY=lambda j:st[j-FN][1:3];brak=[]
+DOK=C.Counter();tr=Rj['tracks'];km=Rj['km'];XY=lambda j:st[j-FN][1:3];brak=[]
 for a,b in sorted(used):
     k=f'{a},{b}'
-    if k in km:continue
-    A0,B0=XY(a),XY(b);w=way(A0,B0);l=math.dist(A0,B0)
+    A0,B0=XY(a),XY(b);w=way(A0,B0) if k not in km else (km[k],None);l=math.dist(A0,B0);g=dokl(A0,B0,w[0]*(1.05 if k in km else 1.12)+.6 if w else 1.9*l+3);DOK[bool(g)]+=1
+    if not g and k in km:continue
+    if not g:print('  zgrubnie',st[a-FN][0],'→',st[b-FN][0],w and round(w[0],1))
+    w=g or w
     if not w or w[0]>1.9*l+3:brak.append((st[a-FN][0],st[b-FN][0],round(l,1),w and round(w[0],1)))
     if not w:km[k]=round(l*1.25,1);continue
-    km[k]=round(w[0],1);s=list(LineString([A0]+w[1]+[B0]).simplify(.035).coords)[1:-1];o=[];x,y=round(A0[0]*100),round(A0[1]*100)
+    if k not in km:km[k]=round(w[0],1)
+    s=list(LineString([A0]+w[1]+[B0]).simplify(.012 if g else .035).coords)[1:-1];o=[];x,y=round(A0[0]*100),round(A0[1]*100)
     for u in s:
-        i,j=round(u[0]*100),round(u[1]*100)
-        if(i,j)!=(x,y):o+=[i-x,j-y];x,y=i,j
+        i,j=round(u[0]*100,1),round(u[1]*100,1)
+        if(i,j)!=(x,y):o+=[(lambda v:int(v) if v==int(v) else v)(round(v,1)) for v in(i-x,j-y)];x,y=i,j
     if o:tr[k]=o
-print('odcinki',len(used),'do sprawdzenia',brak)
+print('dokładnie/zgrubnie',DOK);print('odcinki',len(used),'do sprawdzenia',brak)
 for a,b,t,w in v_:
     f=km[f'{min(a,b)},{max(a,b)}']
     if t and f/t*60>85 or not t and f>1.2:print('  szybko',w,st[a-FN][0],'→',st[b-FN][0],f,'km',t,'min')
