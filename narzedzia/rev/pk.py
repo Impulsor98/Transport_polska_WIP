@@ -13,6 +13,16 @@ def wst(f,n): # drobiazgi pojedynczych miast: numery słupków, numery dróg, �
     if f in('koszalin','krosno','zabki','lomianki'): n=re.sub(r'\s+\d{2,3}[A-Z]?$','',n.strip())
     if f=='wloclawek': n=re.sub(r'\s+\d\d[A-Z]?$','',re.sub(r'\s*\bn/ż$','',n.strip()))
     if f=='zywiec': n=re.sub(r'\s*\(\d+\)$','',n)
+    if f=='piotrkow':
+        n=re.sub(r'\s*/[^/]*/|\s*/do .*$|\s*\((końcowy|do Rakowa)\)$|\s*II$','',n).strip(' .');n=re.sub(r'\s+\d\d$','',n).strip(' .');n=re.sub(r'\s*-?\s*(koniec|pętla)$','',n)
+        for x,y in(('Aleje ','Al. '),('Armii Kraj.','Armii Krajowej'),('A.Krajowej','Armii Krajowej'),('Woj.Polskiego','Wojska Polskiego'),('W.Polskiego','Wojska Polskiego'),('Dworzec kolejowy','Dworzec Kolejowy'),('Pl. ','Plac '),('Żródlana','Źródlana'),('Rakowska Szpital','Rakowska - Szpital'),('Michałowska Rolnicza','Michałowska - Rolnicza'),('Jeziorna Regatowa','Jeziorna - Regatowa')):n=n.replace(x,y)
+        n=re.sub(r'Krak(\.|owskie) Przedm(ieście)?\.?$','Krakowskie Przedmieście',re.sub(r'\b(Al|Os)\.(?=\S)',r'\1. ',n));n=re.sub(r'Armii Krajowejowej','Armii Krajowej',n);n=re.sub(r'(?<!800)\s*-\s*(\w)',lambda m:' - '+m[1].upper(),n)
+    if f=='stargard':
+        if n.startswith('ZCP'):return 'Centrum Przesiadkowe ZCP'
+        n=re.sub(r'\s+NŻ$|\b0\d\b|\b1\d\b(?! POŁ)','',n);n=re.sub(r'\s*-?\s*(KOŃCOWY|POCZĄTKOWY|TYMCZASOWY)$','',n);n=re.sub(r'(\s*-\s*)+',' - ',re.sub(r'\s+',' ',n)).strip(' -')
+        n=' '.join(w if w in('LO','DKK','JP','II','IV','TBS','ZUS','RWN','CD') else w.lower() if w in('NA','NAD','I','UL.','KIER.') else w.capitalize() for w in n.split())
+        n=n.replace('Gdańska - Łakowa','Gdańska - Łąkowa')
+        n=re.sub(r'(?<=[-/.])[a-ząćęłńóśźż]',lambda m:m[0].upper(),n)
     if f=='szczytno': n=re.sub(r'\s*\d\d\s*\([\d_]+\)$','',n)
     if f=='zakopane': n=re.sub(r'\s+st\. ?\d+$','',n)
     if f=='opoczno': n=re.sub(r'\s*/\s*([^/]+?)\s*/\s*$',r' - \1',re.sub(r'\s*/\s*posesja[^/]*/','',n))
