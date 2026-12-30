@@ -1370,7 +1370,7 @@ function filters(q,all){
 }
 // --- opóźnienia pociągów na żywo. Plik przygotowuje narzedzia/opoznienia/pobierz.js; kurs rozpoznajemy po przewoźniku, numerze i godzinie startu.
 // Strona w Claude nie może pobierać danych z zewnątrz, więc tam opóźnień nie ma. Na GitHub Pages plik leży w gałęzi „live” tego samego repozytorium.
-const OPO={t:0,d:null,min:3,max:45},opoUrl=(()=>{const h=location.hostname,m=/^([\w-]+)\.github\.io$/.exec(h);if(m)return`https://raw.githubusercontent.com/${m[1]}/${location.pathname.split('/')[1]||h}/live/opoznienia.json`;return h==='localhost'||h==='127.0.0.1'?'live/opoznienia.json':null})();
+const OPO={t:0,d:null,min:3,max:90,old:20},opoUrl=(()=>{const h=location.hostname,m=/^([\w-]+)\.github\.io$/.exec(h);if(m)return`https://raw.githubusercontent.com/${m[1]}/${location.pathname.split('/')[1]||h}/live/opoznienia.json`;return h==='localhost'||h==='127.0.0.1'?'live/opoznienia.json':null})();
 const opoOn=()=>!!OPO.d&&Date.now()-OPO.t<OPO.max*6e4;
 const opoDays=new Map(),opoVec=(trip,d)=>{
   if(!opoOn()||T.trip.run[trip].slot!==SLOTS.rail)return 0;let y=opoDays.get(d);if(!y)opoDays.set(d,y=new Date(T.utc+d*864e5).toISOString().slice(0,10).replace(/-/g,''));const D=OPO.d[y];
@@ -1382,7 +1382,9 @@ function opo(trip,d,ev){
 }
 const opoTag=x=>x==='x'?'<span class="opo">odwołany</span>':x>=OPO.min?`<span class="opo">opóźniony ${minText(x)}</span>`:'';
 const depLate=([m,r,i,t])=>opo(t,Math.round((m-T.trip.st[t]-r.dep[i])/1440),2*i),opoDep=g=>g.lt?opo(g.lt[0],g.lt[1],2*g.lt[2]):0,opoArr=g=>g.lt?opo(g.lt[0],g.lt[1],2*g.lt[3]-1):0,opoTop=g=>{const a=opoDep(g),b=opoArr(g);return a==='x'?a:a>=OPO.min?a:b};
-const opoNote=()=>opoOn()?`<p>Opóźnienia: PKP PLK, stan na ${clockF.format(OPO.t)}.</p>`:'';
+// źródło miewa godzinne przerwy: wtedy piszemy, z której godziny są dane, a po 90 minutach ich nie używamy
+const opoAge=()=>`stan na ${clockF.format(OPO.t)}${Date.now()-OPO.t>OPO.old*6e4?', nowszych danych chwilowo brak':''}`,opoGone=()=>OPO.t&&!opoOn()?`Opóźnień chwilowo brak, ostatnie dane z ${clockF.format(OPO.t)}.`:'';
+const opoNote=()=>opoOn()?`<p>Opóźnienia: PKP PLK, ${opoAge()}.</p>`:opoGone()?`<p>${opoGone()}</p>`:'';
 const opoSig=()=>route.opts?route.opts.map(o=>o.legs.map(l=>l.parts.map(g=>g.lt?opoDep(g)+'.'+opoArr(g):'').join()).join()).join('|'):'';
 let opoTimer=0;async function opoLoad(){
   clearTimeout(opoTimer);if(!opoUrl)return;opoTimer=setTimeout(opoLoad,12e4);if(document.hidden||!T)return;
@@ -1698,7 +1700,7 @@ function trainAt(q,t){
 function liveInfo(){
   if(!T){$('ln').textContent='Wczytuję rozkład…';return}
   const t=liveNow(),by=new Map();let n=0;const lt=[0,0];for(const q of liveList(t)){if(!livePos(q,t))continue;const z=lateCls(q.late);if(z>=0)lt[z]++;const g=T.poc[q.r.g],kd=liveKind(g),e=by.get(kd)||{n:0,g};e.n++;by.set(kd,e);if(T.ag[g[0]][0]!=='METRO')n++}
-  $('ln').textContent=`${n} ${n%10>1&&n%10<5&&(n%100<10||n%100>20)?'pociągi':'pociągów'} w trasie. ${liveVer()?`Pozycje z rozkładu i opóźnień PKP PLK, stan na ${clockF.format(OPO.t)}.`:'Pozycje z rozkładu, bez opóźnień.'}`;
+  $('ln').textContent=`${n} ${n%10>1&&n%10<5&&(n%100<10||n%100>20)?'pociągi':'pociągów'} w trasie. ${liveVer()?`Pozycje z rozkładu i opóźnień PKP PLK, ${opoAge()}.`:'Pozycje z rozkładu'+(LIVE.own||!opoGone()?', bez opóźnień.':'. '+opoGone())}`;
   $('ld').hidden=!liveVer();$('ld').innerHTML=['poniżej 15 min','15 min i więcej'].map((w,i)=>`<span><i style="border-color:${LATEC[i]}"></i>Opóźnione ${w}<b>${lt[i]}</b></span>`).join('');
   const foc=document.activeElement&&document.activeElement.dataset.only;
   $('lk').innerHTML=[...by].sort((a,b)=>b[1].n-a[1].n).map(([kd,e])=>`<button type="button" data-only="${esc(kd)}" aria-pressed="${LIVE.only===kd}"><i style="background:${cssCol(colAg(e.g))}"></i><span>${esc(kd)}</span><small>${e.n}</small></button>`).join('');
@@ -1989,8 +1991,8 @@ if(hot&&hot.ready)hot.ready(restore);else if(hot)restore(hot.data);
 // Najpierw widać mapę, potem dochodzą rozkłady: ceny i kolej od razu, tramwaje i FlixBus, gdy przeglądarka ma wolną chwilę.
 const calm=()=>new Promise(ok=>idle(()=>ok())),once_=src=>script(src).catch(()=>new Promise(r=>setTimeout(r,2500)).then(()=>script(src))).catch(()=>{});
 requestAnimationFrame(()=>setTimeout(async()=>{let t0_=0;
-  const c=once_('prices.js').then(()=>{if(self.CENY&&TM)CENY.m=TM.fares}),t=once_('trains.js');await c;await t;self.onRJ();
-  for(const f of['tramrj.js','flixrj.js']){await calm();await once_(f)}T&&(T.full=true);stock();opoLoad();if(store('mapa-konto')==='1')mineLoad();favTimes();await calm();if(T){const d=dayOf(nowMin());for(const q of[d-1,d]){dayConns(q,0);await calm()}hopMin()} // pierwsza trasa nie czeka na przygotowania
+  const c=once_('prices.js').then(()=>{if(self.CENY&&TM)CENY.m=TM.fares}),t=once_('trains.js');await c;await t;self.onRJ();opoLoad();
+  for(const f of['tramrj.js','flixrj.js']){await calm();await once_(f)}T&&(T.full=true);stock();if(store('mapa-konto')==='1')mineLoad();favTimes();await calm();if(T){const d=dayOf(nowMin());for(const q of[d-1,d]){dayConns(q,0);await calm()}hopMin()} // pierwsza trasa nie czeka na przygotowania
   for(const s of railSegs){for(let i=1;i<s.path.length;i++)shape.lod(edgeKey(s.path[i-1],s.path[i]),1);if(performance.now()-t0_>5){await calm();t0_=performance.now()}}
 },0));
 }
