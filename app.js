@@ -1006,7 +1006,7 @@ function rideParts(p){
   const o=p.map(q=>{
     if(q.walk)return{walk:true,km:q.walk,min:walkMin(q.walk),dep:q.prev.t,arr:q.t,ids:[q.prev.v,q.v],edges:[]};
     const S=q.r.S,g=T.poc[q.r.g],edges=[],ids=[S.st[q.i]],t=1440*q.d+T.trip.st[q.trip];for(let i=q.i;i<q.j;i++)T.path(S.hops[i]).forEach((v,n,l)=>{if(n){edges.push({key:edgeKey(l[n-1],v),u:l[n-1],v});ids.push(v)}});
-    return{g,r:q.r,tram:tramG(g),col:colAg(g),no:T.naz[T.trip.nm[q.trip]],stay:!!q.prev.stay,last:{d:q.d,trip:q.trip,i:q.j},stops:S.st.slice(q.i,q.j+1).map((v,n)=>[v,t+(n?q.r.arr[q.i+n]:q.r.dep[q.i])]),end:S.st[S.st.length-1],km:S.km[q.j]-S.km[q.i],dep:t+q.r.dep[q.i],arr:t+q.r.arr[q.j],min:q.r.arr[q.j]-q.r.dep[q.i],ids,edges};
+    return{g,r:q.r,lt:[q.trip,q.d,q.i,q.j],tram:tramG(g),col:colAg(g),no:T.naz[T.trip.nm[q.trip]],stay:!!q.prev.stay,last:{d:q.d,trip:q.trip,i:q.j},stops:S.st.slice(q.i,q.j+1).map((v,n)=>[v,t+(n?q.r.arr[q.i+n]:q.r.dep[q.i])]),end:S.st[S.st.length-1],km:S.km[q.j]-S.km[q.i],dep:t+q.r.dep[q.i],arr:t+q.r.arr[q.j],min:q.r.arr[q.j]-q.r.dep[q.i],ids,edges};
   });
   if(o.length>1&&o[0].walk){o[0].arr=o[1].dep-1;o[0].dep=o[0].arr-o[0].min} // z domu wychodzimy tak, żeby zdążyć na pociąg
   const z=o.filter(g=>!(g.walk&&miejsce(g.ids[0])===miejsce(g.ids[1])));return z.length?z:o;
@@ -1216,7 +1216,7 @@ function cheapest(){
 // przy „Przyjazd o” pierwsza propozycja to najpóźniejszy wyjazd; „Najszybsza” należy się najkrótszej podróży
 const pksOf=o=>o.legs.some(q=>q.parts.some(g=>g.r&&g.col===PKSC))?['PKS']:[],tagNames=o=>{if(!route.opts)return[...o.tags.map(k=>OPT[k]),...pksOf(o)];const q=route.opts.reduce((x,y)=>y.min<x.min?y:x);const e=route.opts.reduce((x,y)=>(route.by?y.dep>x.dep:y.arr<x.arr)?y:x);return[...(q===o?['Najszybsza']:o===e?[route.by?'Najpóźniejszy wyjazd':'Wcześniej']:[]),...o.tags.flatMap(k=>k==='fast'?[]:k==='alt'||k==='few'?[]:[OPT[k]]),...pksOf(o),...(!o.changes?['Bezpośrednio']:route.opts.every(x=>x.changes>=o.changes)&&route.opts.some(x=>x.changes>o.changes)?[OPT.few]:[])]};
 const tagCls={'Bezpośrednio':'dir','Najmniej przesiadek':'few',FlixBusem:'flx',PKS:'pks'};
-const lineOf=g=>g.g[1]||T.ag[g.g[0]][0],optLines=o=>`<span class="lns">${o.legs.flatMap(q=>q.parts.filter(g=>g.r&&!g.stay).map(g=>pill(lineOf(g),g.col))).join('')}</span>`;
+const lineOf=g=>g.g[1]||T.ag[g.g[0]][0],optLines=o=>`<span class="lns">${o.legs.flatMap(q=>q.parts.filter(g=>g.r&&!g.stay).map(g=>pill(lineOf(g),g.col)+opoTag(opoTop(g)))).join('')}</span>`;
 const optName=o=>!tagNames(o).length?o.legs.flatMap(q=>q.parts.filter(g=>g.r).map(lineOf)).join(', '):tagNames(o).map((n,i)=>i&&n!=='PKS'&&!n.startsWith('Flix')?n[0].toLowerCase()+n.slice(1):n).join(' i ');
 const priceLine=o=>o.price&&o.price.p?(o.price.p[1]-o.price.p[0]<.01?'ok. ':'')+zlRange(o.price.p):o.price&&o.price.part?(o.price.part[1]-o.price.part[0]<.01?'ok. ':'')+zlRange(o.price.part)+' + bus':'cena nieznana';
 function priceBox(o){
@@ -1263,24 +1263,26 @@ function connCard(){
   if(route.nobus)h+='<p class="warn">Nie udało się wczytać części autobusów, więc trasa ich nie uwzględnia.</p>';
   h+=priceBox(R)+`<p>${optText(R)}</p>`;
   const w0=R.dep-route.from;if(w0>=90&&!route.by)h+=`<p class="warn">Najlepsze połączenie rusza o ${hmDay(R.dep)}, za ${minText(w0)}.</p>`;
-  let prev=null;
+  let prev=null,due=0;
+  const opoPart=g=>{const a=opoDep(g),b=opoArr(g);if(a==='x')return`<p>${opoTag(a)}</p>`;const x=opoTag(opoTop(g));return x?`<p>${x}</p><p>Odjazd ok. ${hm(g.dep+a)}, na miejscu ok. ${hm(g.arr+b)}.</p>`:''};
   R.legs.forEach(l=>{
     if(R.legs.length>1)h+=`<h3>${esc(ST[l.a][0])} – ${esc(ST[l.b][0])}, ${hm(l.dep)} – ${hm(l.arr)}</h3>`;
     h+='<ol class="way">';
     l.parts.forEach((g,n)=>{
       const A=ST[g.ids[0]][0],B=ST[g.ids[g.ids.length-1]][0];
       if(prev!=null&&g.r&&!(n===1&&l===R.legs[0]&&l.parts[0].walk)){const w=g.dep-prev;h+=g.stay?`<li class="walk"><b>Zostajesz w tym samym ${busG(g.g)||g.r.fx?'autobusie':tramG(g.g)?'tramwaju':'pociągu'}</b></li>`:w>=90?`<li class="walk"><b>Czekanie ${minText(w)}</b><p class="warn">${night(prev,g.dep)?'Pierwszy kurs rano w tę stronę':'Następny kurs w tę stronę'} o ${hmDay(g.dep)}, ${esc(A)}.</p></li>`:`<li class="walk"><b>Przesiadka, ${minText(w)}</b><p>${esc(A)}</p>${twoParts(l.parts[n-1],g)?'<p>To dwie części tego samego połączenia, stąd ta sama nazwa. Część wagonów może jechać dalej bez przesiadki, sprawdź przy zakupie biletu.</p>':''}</li>`}
-      prev=g.arr;
+      if(g.r&&!g.stay){const x=opoDep(g);if(due>g.dep+(x==='x'?0:x))h+=`<li class="walk"><p class="warn">Przez opóźnienie możesz nie zdążyć na ten kurs.</p></li>`}
+      due=g.walk?(due?due+g.min:0):(x=>x!=='x'&&x>=OPO.min?g.arr+x:0)(opoArr(g));prev=g.arr;
       if(g.walk){h+=`<li class="walk"><b>${hm(g.dep)} pieszo ok. ${g.min} min</b><p>${esc(both(g.ids[0]))} – ${esc(both(g.ids[1]))}, ok. ${Math.round(g.km*100)*10} m</p></li>`;return}
       const mid=g.stops.slice(1,-1),len=`${minText(g.min)}, ${kmText(g.km)} km`,Z=g.ids[g.ids.length-1];
       h+=`<li class="train" style="--c:${cssCol(g.col)}">${trainHead(g.g,g.no,'kierunek '+ST[g.end][0]+(tramG(g.g)&&T.ag[g.g[0]][4]>>>realDay(dayOf(g.dep))&1?oldOf(T.ag[g.g[0]][3])?` (rozkład ${oldOf(T.ag[g.g[0]][3])})`:' (rozkład z podobnego dnia)':''))}
-        <div class="ride">${pointRow(g.dep,g.ids[0],'first')}<div class="mid"><span>${len}</span>${mid.length?`<details><summary>${placesText(g,mid.length)} po drodze</summary>${mid.map(([v,m])=>`<button data-st="${v}" class="stop"><time>${hm(m)}</time><span>${esc(ST[v][0])}</span></button>`).join('')}</details>`:''}</div>${pointRow(g.arr,Z,'last')}</div>
+        ${opoPart(g)}<div class="ride">${pointRow(g.dep,g.ids[0],'first')}<div class="mid"><span>${len}</span>${mid.length?`<details><summary>${placesText(g,mid.length)} po drodze</summary>${mid.map(([v,m])=>`<button data-st="${v}" class="stop"><time>${hm(m)}</time><span>${esc(ST[v][0])}</span></button>`).join('')}</details>`:''}</div>${pointRow(g.arr,Z,'last')}</div>
         ${T.ag[g.g[0]][0]==='METRO'?'<p>Metro kursuje co kilka minut, godziny są orientacyjne.</p>':''}${g.r.fx&&abroad(g)?'<p>Godziny za granicą także według czasu polskiego.</p>':''}${g.r.occ?`<p>Pociąg okazjonalny, ${legDays(g.g,g.stops[0][0],g.stops[g.stops.length-1][0])}.</p>`:''}</li>`;
     });
     h+='</ol>';
   });
   if(R.legs.some(l=>l.parts.some(railPart)))h+='<div class="act"><button data-mine="1">Dodaj do moich tras</button></div>';
-  return h+validity();
+  return h+(R.legs.some(l=>l.parts.some(railPart))?opoNote():'')+validity();
 }
 const stopRows=(l,rel)=>l.map(([v,m])=>`<button data-st="${v}" class="stop"><span>${esc(ST[v][0])}</span><small>${rel?m?minText(m):'start':hm(m)}</small></button>`).join('');
 // czy między tymi chwilami mija noc (jest po drodze 3:00)
@@ -1305,9 +1307,28 @@ function filters(q,all){
   if(ags.length>1||q.ag!=null)h+=`<select id="ag" aria-label="Przewoźnik"><option value="">Wszyscy przewoźnicy</option>${ags.map(x=>`<option value="${x}"${x===q.ag?' selected':''}>${esc(T.ag[x][1])}</option>`).join('')}</select>`;
   return h&&`<div class="flt">${h}</div>`;
 }
+// --- opóźnienia pociągów na żywo. Plik przygotowuje narzedzia/opoznienia/pobierz.js; kurs rozpoznajemy po przewoźniku, numerze i godzinie startu.
+// Strona w Claude nie może pobierać danych z zewnątrz, więc tam opóźnień nie ma. Na GitHub Pages plik leży w gałęzi „live” tego samego repozytorium.
+const OPO={t:0,d:null,min:3,max:45},opoUrl=(()=>{const h=location.hostname,m=/^([\w-]+)\.github\.io$/.exec(h);if(m)return`https://raw.githubusercontent.com/${m[1]}/${location.pathname.split('/')[1]||h}/live/opoznienia.json`;return h==='localhost'||h==='127.0.0.1'?'live/opoznienia.json':null})();
+const opoOn=()=>!!OPO.d&&Date.now()-OPO.t<OPO.max*6e4;
+// opóźnienie kursu (numer kursu, dzień rozkładu) w danym miejscu: 0 = odjazd ze startu, 2i-1 = przyjazd na i-tą stację, 2i = odjazd z niej; 'x' = odwołany
+function opo(trip,d,ev){
+  if(!opoOn()||T.trip.run[trip].slot!==SLOTS.rail)return 0;const D=OPO.d[new Date(T.utc+d*864e5).toISOString().slice(0,10).replace(/-/g,'')];if(!D)return 0;
+  const v=D[`${T.ag[T.poc[T.trip.run[trip].g][0]][0]}|${T.naz[T.trip.nm[trip]]}|${T.trip.st[trip]}`];if(!v)return 0;if(v==='x')return v;let o=0;for(let i=0;i<v.length&&v[i]<=ev;i+=2)o=+v[i+1]||0;return o;
+}
+const opoTag=x=>x==='x'?'<span class="opo">odwołany</span>':x>=OPO.min?`<span class="opo">opóźniony ${minText(x)}</span>`:'';
+const depLate=([m,r,i,t])=>opo(t,Math.round((m-T.trip.st[t]-r.dep[i])/1440),2*i),opoDep=g=>g.lt?opo(g.lt[0],g.lt[1],2*g.lt[2]):0,opoArr=g=>g.lt?opo(g.lt[0],g.lt[1],2*g.lt[3]-1):0,opoTop=g=>{const a=opoDep(g),b=opoArr(g);return a==='x'?a:a>=OPO.min?a:b};
+const opoNote=()=>opoOn()?`<p>Opóźnienia: PKP PLK, stan na ${clockF.format(OPO.t)}.</p>`:'';
+const opoSig=()=>route.opts?route.opts.map(o=>o.legs.map(l=>l.parts.map(g=>g.lt?opoDep(g)+'.'+opoArr(g):'').join()).join()).join('|'):'';
+let opoTimer=0;async function opoLoad(){
+  clearTimeout(opoTimer);if(!opoUrl)return;opoTimer=setTimeout(opoLoad,12e4);if(document.hidden||!T)return;
+  try{const q=await fetch(opoUrl,{cache:'no-cache'});if(!q.ok)return;const J=await q.json(),t=Date.parse(J.t);if(J.v!==1||!t||!J.d||typeof J.d!=='object')return;const was=opoSig(),on=opoOn();OPO.t=t;OPO.d=J.d;
+    if(sel&&sel.type==='station'&&$('deps'))$('deps').innerHTML=depBox(sel);else if(sel&&sel.type==='route'&&(was!==opoSig()||on!==opoOn()))again()}catch{}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)opoLoad()});
 function depBox(q){
-  const n=q.more?30:6,l=departures(q.id,nowMin(),n,3,r=>passes(q,r));q.next=l.length?l[0][0]:null;if(!l.length)return'<h3>Najbliższe odjazdy</h3><p>Brak odjazdów w najbliższych dniach.</p>';
-  return`<h3>Najbliższe odjazdy</h3><ul class="deps">${l.map(([t,r])=>{const g=T.poc[r.g],y=r.S.st[r.S.st.length-1],dn=dayName(t);return`<li><button data-rel="${esc(relKey(r))}" data-of="${q.id}" data-t="${t}"><time>${hm(t)}${dn?`<small>${dn}</small>`:''}</time>${pill(g[1]||T.ag[g[0]][0],colAg(g))}<span>${esc(ST[y][0])}</span></button></li>`}).join('')}</ul>${q.more||l.length<n?'':'<div class="act"><button data-more="1">Więcej odjazdów</button></div>'}`;
+  const n=q.more?30:6,now=nowMin(),l=departures(q.id,now,n,3,r=>passes(q,r));if(opoOn()&&!isTram(q.id)){const L=departures(q.id,now-240,1e3,0,r=>r.slot===SLOTS.rail&&passes(q,r)).filter(x=>x[0]<now&&x[0]+depLate(x)>=now);l.unshift(...L)}q.next=l.length?Math.min(...l.map(x=>x[0]+(x[0]<now?depLate(x):0))):null;if(!l.length)return'<h3>Najbliższe odjazdy</h3><p>Brak odjazdów w najbliższych dniach.</p>';
+  return`<h3>Najbliższe odjazdy</h3><ul class="deps">${l.map(x=>{const[t,r]=x,g=T.poc[r.g],y=r.S.st[r.S.st.length-1],dn=dayName(t);return`<li><button data-rel="${esc(relKey(r))}" data-of="${q.id}" data-t="${t}"><time>${hm(t)}${dn?`<small>${dn}</small>`:''}</time>${pill(g[1]||T.ag[g[0]][0],colAg(g))}<span>${esc(ST[y][0])} ${opoTag(depLate(x))}</span></button></li>`}).join('')}</ul>${isTram(q.id)?'':opoNote()}${q.more||l.length<n?'':'<div class="act"><button data-more="1">Więcej odjazdów</button></div>'}`;
 }
 // wszystkie relacje przez stację: te same oznaczenie i te same stacje krańcowe, w obu kierunkach
 function relations(v){
@@ -1862,7 +1883,7 @@ if(hot&&hot.ready)hot.ready(restore);else if(hot)restore(hot.data);
 const calm=()=>new Promise(ok=>idle(()=>ok())),once_=src=>script(src).catch(()=>new Promise(r=>setTimeout(r,2500)).then(()=>script(src))).catch(()=>{});
 requestAnimationFrame(()=>setTimeout(async()=>{let t0_=0;
   const c=once_('prices.js').then(()=>{if(self.CENY&&TM)CENY.m=TM.fares}),t=once_('trains.js');await c;await t;self.onRJ();
-  for(const f of['tramrj.js','flixrj.js']){await calm();await once_(f)}T&&(T.full=true);stock();if(store('mapa-konto')==='1')mineLoad();favTimes();await calm();if(T){const d=dayOf(nowMin());for(const q of[d-1,d]){dayConns(q,0);await calm()}hopMin()} // pierwsza trasa nie czeka na przygotowania
+  for(const f of['tramrj.js','flixrj.js']){await calm();await once_(f)}T&&(T.full=true);stock();opoLoad();if(store('mapa-konto')==='1')mineLoad();favTimes();await calm();if(T){const d=dayOf(nowMin());for(const q of[d-1,d]){dayConns(q,0);await calm()}hopMin()} // pierwsza trasa nie czeka na przygotowania
   for(const s of railSegs){for(let i=1;i<s.path.length;i++)shape.lod(edgeKey(s.path[i-1],s.path[i]),1);if(performance.now()-t0_>5){await calm();t0_=performance.now()}}
 },0));
 }

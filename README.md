@@ -8,7 +8,8 @@ Interaktywna mapa pasażerskich linii kolejowych, metra, tramwajów, autobusów 
 - trasy z rozkładu: najszybsza, najtańsza, bez IC, z najmniejszą liczbą przesiadek
 - orientacyjne ceny biletów
 - „Dokąd dojadę”: zasięg podróży w wybranym czasie
-- pociągi na żywo według rozkładu (bez opóźnień)
+- pociągi na żywo według rozkładu
+- opóźnienia i odwołania pociągów przy odjazdach i na trasie (patrz niżej)
 - ulubione trasy, przebyte trasy, kilometry i odznaki
 - jasne i ciemne tło oraz prosta mapa bez krajobrazu
 
@@ -25,6 +26,14 @@ python3 -m http.server 8000
 Na GitHub Pages: **Settings → Pages → Deploy from a branch → main, / (root)**.
 
 Ulubione i przebyte trasy zapisują się w przeglądarce.
+
+## Opóźnienia pociągów
+
+`narzedzia/opoznienia/pobierz.js` pobiera dane PKP PLK (Otwarte Dane Kolejowe, opracowanie [Mikołaj Kuranowski](https://mkuran.pl/gtfs/), CC BY 4.0), dopasowuje je do `trains.js` i zapisuje mały plik. Mapa odświeża go co 2 minuty, a danych starszych niż 45 minut nie pokazuje.
+
+- **Lokalnie:** `mkdir -p live && node narzedzia/opoznienia/pobierz.js trains.js live/opoznienia.json`, potem otwórz mapę przez `http://localhost:8000`.
+- **GitHub Pages:** plik przygotowuje `.github/workflows/opoznienia.yml` i zapisuje w gałęzi `live`. Wymaga publicznego repozytorium i włączenia harmonogramu w tym pliku.
+- **Mapa w Claude:** nie może pobierać danych z zewnątrz, więc opóźnień nie pokazuje.
 
 ## Pliki
 
