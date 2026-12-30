@@ -26,13 +26,15 @@ const COACHD='M-4.6-3.6H3.7Q4.8-3.6 5-2.5L5.4.4V2.2Q5.4 2.9 4.8 2.9H4.7A1.7 1.7 
 const HUB=new Map(),mateOf=new Map(),DWC='#F5B800',miejsce=v=>mateOf.get(v)??v,roots=s=>{if(!mateOf.size)return s;const o=new Set();for(const v of s)o.add(miejsce(v));return o},shared=new Map();
 if(FM)for(const i in FM.hub||{}){const h=FM.hub[i],v=FN+ +i;HUB.set(v,[h[0],[]]);for(let n=1;n<h.length;n+=2)shared.set(h[n]*1e5+h[n+1],v)}
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1),isDw=i=>HUB.has(i)&&HUB.get(i)[0]===1;
-// podpis na mapie: przy FlixBusie sama nazwa przystanku, bez miasta
 const town=i=>ST[i][0].split(',')[0];
 const fxCnt={},lone=new Uint8Array(NMAX); // 1 = w promieniu 5 km nie ma czynnej stacji kolejowej, 2 = i to jedyny przystanek w miejscowości
 {const rail=[],cnt={};for(let i=0;i<ST.length;i++){if(isFx(i))fxCnt[town(i)]=cnt[town(i)]=(cnt[town(i)]||0)+1;else if(ST[i][3]&1&&!(ST[i][3]&(128|32|1024)))rail.push(ST[i])}
   for(let i=0;i<ST.length;i++)if(isFx(i)&&!rail.some(s=>Math.hypot(s[1]-ST[i][1],s[2]-ST[i][2])<5))lone[i]=cnt[town(i)]>1||/lotnisko/.test(ST[i][0])?1:2}
 const LV=new Map(),TOWN=new Map(),farK=new Float32Array(NMAX);let farOn=false;if(FM)for(const i in FM.lv||{})LV.set(FN+ +i,FM.lv[i]);
-const lbl=i=>TOWN.has(i)?TOWN.get(i):LV.has(i)&&HUB.has(i)?LV.get(i)[1]:HUB.has(i)?lone[i]?ST[i][0]:cap(ST[i][0].slice(ST[i][0].indexOf(',')+1).trim()):ST[i][3]&1024?'FLIXBUS '+(fxCnt[town(i)]===1?town(i):cap(ST[i][0].slice(ST[i][0].indexOf(',')+1).trim())):ST[i][0];
+// „Szczecin, dworzec autobusowy” → „Szczecin Dw. autobusowy”: miasto zawsze, reszta skrótem
+const skrot=n=>{const c=n.indexOf(',');if(c<0)return n;const m=n.slice(0,c).replace('Gorzów Wielkopolski','Gorzów Wlkp.').replace('Mazowiecka','Maz.').replace('Mazowiecki','Maz.');
+  return m+' '+cap(n.slice(c+1).trim().replace(/^ul\. /i,'').replace(/dworzec/i,'Dw.').replace(/osiedle/i,'Os.').replace(/^plac /i,'pl. ').replace(/^Lotnisko Chopina$/,'Lotnisko'))};
+const lbl=i=>TOWN.has(i)?TOWN.get(i):LV.has(i)&&HUB.has(i)?LV.get(i)[1]:HUB.has(i)?lone[i]?ST[i][0]:skrot(ST[i][0]):ST[i][3]&1024?'FLIXBUS '+(fxCnt[town(i)]===1?town(i):skrot(ST[i][0])):ST[i][0];
 const isBus=i=>!!(ST[i][3]&256),busL=l=>LN[l][6]===1,stopWord=i=>isBus(i)?'autobus':stSegs[i].some(s=>busL(s.line))?'tramwaj i autobus':'tramwaj';
 const isTram=i=>!!(ST[i][3]&128),full=i=>ST[i][0]+(isTram(i)?', '+(isBus(i)?ST[i][4]?'autobus, '+CT[ST[i][4]][0]:'autobus':CT[ST[i][4]][0].startsWith('Śląsk')?'tramwaj':CT[ST[i][4]][0]):isFx(i)&&!HUB.has(i)?', FlixBus':''),both=i=>ST[i][0]+(isFx(i)?HUB.has(i)?'':' (FlixBus)':isTram(i)?' ('+stopWord(i)+')':'');
 let W=0,H=0,dpr=1,k=1,tx=0,ty=0,kMin=.3,sel=null,theme={},queued=false,labels=[];
@@ -295,7 +297,9 @@ function lotCard(q){
   const wait=miss.some(p=>!p.bad),{l,far}=lotStops(q.id),going=route.stops.some(v=>v!=null),m=l[0]&&l[0][0];let h=`<h2>${esc(lotName(L))}</h2><p>Lotnisko pasażerskie, kod ${L.c}</p>`;
   if(m!=null&&!(wait&&far))h+=`<div class="act">${going?`<button class="main" data-add="${m}">Dodaj do trasy</button><button data-back="1">Wróć do trasy</button>`:`<button class="main" data-to="${m}">Trasa na lotnisko</button><button data-from="${m}">Trasa z lotniska</button>`}</div>`;
   if(wait)return h+'<p role="status">Wczytuję przystanki…</p>';if(!l.length)return h;
-  return h+`<p>${far?`Przy terminalu nie znam żadnego przystanku. Najbliższa stacja, ${kmText(l[0][1]*1.2)} km stąd:`:'Przystanki przy terminalu:'}</p><div class="act">${l.map(([v])=>`<button data-st="${v}">${esc(ST[v][0])}${isFx(v)?HUB.has(v)?'':' '+FXB:` <small>${isTram(v)?stopWord(v):'kolej'}</small>`}</button>`).join('')}</div>`;
+  const ic=d=>`<svg viewBox="-7 -7 14 14" aria-hidden="true"><path fill-rule="evenodd" d="${d}"/></svg>`;
+  return h+(far?`<p>Przy terminalu nie znam żadnego przystanku. Najbliższa stacja, ${kmText(l[0][1]*1.2)} km stąd:</p>`:'<h3 class="pkh" id="pkh">Przystanki:</h3>')+`<ul class="pk"${far?'':' aria-labelledby="pkh"'}>${l.map(([v])=>{const f=isFx(v)&&!HUB.has(v),t=isFx(v)?f?'FlixBus':'autobusy dalekobieżne':isTram(v)?stopWord(v):'kolej';
+    return`<li><button data-st="${v}"><i${f?' class="fx"':''}>${f?ic(COACHD):isFx(v)||isBus(v)?ic(BUSD):TRI}</i><span>${esc(ST[v][0])}<small>${t}</small></span><b aria-hidden="true">›</b></button></li>`}).join('')}</ul>`;
 }
 function openLot(i){open({type:'port',id:i});const q=LOT[i];if(k<30||Math.abs(X(q.x)-W/2)>W/2||Math.abs(Y(q.y)-H/2)>H/2)fly(Math.max(k,40),q.x,q.y)}
 self.onSzczegoly=()=>{if(LOT.length||!self.LOTN)return;for(const[n,c,x,y,u,v,...d]of self.LOTN)LOT.push({n,c,x,y,u,v,d,key:fold(n+' '+c)});nl=null;nwP=null;ask()};
@@ -499,9 +503,10 @@ function planLabels(only,first){
     if(only){for(const j of mine)if(j>i)see(j)}
     else if(dx_>90){for(const j of lowS){if(showAt(j)>K*1.15)break;if((j>i||j>=FN)&&!(ST[j][3]&32))see(j)}}
     else for(let x=Math.floor((sx-dx_)/CELL);x<=Math.floor((sx+dx_)/CELL);x++)for(let y=Math.floor((sy-dy_)/CELL);y<=Math.floor((sy+dy_)/CELL);y++)for(const j of cells.get((x+100)*400+y+100)||[])if((j>i||!tm&&i<FN&&j>=FN)&&!(ST[j][3]&32)&&(!isTram(j)||K*1.15>=HUBK)&&showAt(j)<=K*1.15)see(j);
-    let best=null;const PAD=!only&&(tm||isFx(i))?14:PD;
+    let best=null;const PAD=!only&&(tm||isFx(i))?14:PD,bu=isBus(i);let AX=!only&&tm?bu?70:44:PAD,AY=!only&&tm?bu?26:18:0; // nazwy przystanków miejskich z większym odstępem, żeby nie zasłaniały mapy; kropki zostają wszystkie
+    for(let tight=0;tight<2&&!best;tight++){if(tight){if(!AY)break;AX=PAD;AY=0} // bez miejsca na odstęp: nazwa dopiero z bliska
     for(let o=0;o<8;o++){
-      const[ox,oy,w,h]=box(i,o,GAP);let need=k0;
+      const[ox,oy,w,h]=box(i,o,GAP);let need=tight?Math.max(k0,kMax*.5):k0;
       // zakres przybliżeń, w którym dwa prostokąty na siebie nachodzą
       const clash=(dx,dy,l1,r1,t1,b1,l2,r2,t2,b2)=>{
         let lo=0,hi=Infinity;
@@ -513,7 +518,7 @@ function planLabels(only,first){
       for(const[dx,dy,q]of placed){
         const L=ox-PAD,R=ox+w+PAD,T=oy-h/2,B=oy+h/2;
         clash(dx,dy,L,R,T,B,-DOT,DOT,-DOT,DOT);
-        if(q.b)clash(dx,dy,L,R,T,B,q.b[0],q.b[0]+q.b[2],q.b[1]-q.b[3]/2,q.b[1]+q.b[3]/2),clash(dx,dy,-DOT,DOT,-DOT,DOT,q.b[0],q.b[0]+q.b[2],q.b[1]-q.b[3]/2,q.b[1]+q.b[3]/2);
+        if(q.b)clash(dx,dy,ox-AX,ox+w+AX,T-AY,B+AY,q.b[0],q.b[0]+q.b[2],q.b[1]-q.b[3]/2,q.b[1]+q.b[3]/2),clash(dx,dy,-DOT,DOT,-DOT,DOT,q.b[0],q.b[0]+q.b[2],q.b[1]-q.b[3]/2,q.b[1]+q.b[3]/2);
       }
       let cost=[0,.15,.35,.35,.3,.3,.45,.45][o];
       for(const t of ways(i)){const d=Math.abs(Math.atan2(Math.sin(t-SIDE[o]),Math.cos(t-SIDE[o])));cost+=Math.max(0,1-d/(o<2?.75:o<4?1.15:.7))}
@@ -523,7 +528,7 @@ function planLabels(only,first){
       for(const[j,d]of near[i])if(d<.35){const t=Math.atan2(ST[j][2]-sy,ST[j][1]-sx);cost+=1.6*Math.max(0,1-Math.abs(Math.atan2(Math.sin(t-SIDE[o]),Math.cos(t-SIDE[o])))/1.5)}
       cost+=3*Math.log(Math.max(need,kFit)/Math.max(k0,kFit));
       if(need<kMax&&(!best||cost<best.cost))best={cost,need,o,b:[ox,oy,w,h]};
-    }
+    }}
     if(best){at[i]=only?best.need:Math.max(best.need,lateK[i]);side[i]=best.o}else at[i]=Infinity;
     const e={x:sx,y:sy,b:best&&best.b},g=gk(sx,sy),l=grid.get(g);put.push(e);if(l)l.push(e);else grid.set(g,[e]);
   };
@@ -579,7 +584,7 @@ function open(q){
   else if(q.type==='station'){
     const f=ST[q.id][3],by=new Map();for(const s of stSegs[q.id]){if(LN[s.line][4]==='z')continue;if(!by.has(s.line))by.set(s.line,[]);by.get(s.line).push(s)}
     const kind=f&1024?(f&32?`Zagraniczny przystanek ${FXB}, położenie poglądowe`:isDw(q.id)?'Dworzec autobusowy':HUB.has(q.id)?`Przystanek ${FXB} i innych autobusów`:ST[q.id][6]?`Sezonowy przystanek ${FXB}`:`Przystanek ${FXB}`):f&128?'Przystanek '+(f&256?'autobusowy':stopWord(q.id)==='tramwaj'?'tramwajowy':'tramwajowy i autobusowy')+(f&512&&CT[ST[q.id][4]][0]==='Warszawa'?', 2. strefa biletowa':'')+', '+(f&256&&!ST[q.id][4]?'ZTM ':'')+esc(CT[ST[q.id][4]][0]):f&64?'Stacja metra':f&32?'Zagraniczna stacja końcowa, położenie poglądowe':f&2?'Przejście graniczne':f&8?'Stacja w budowie':f&1?'Stacja z czynnym peronem'+(f&16?', postój na żądanie':''):'Stacja bez pociągów pasażerskich';
-    const going=route.stops.some(v=>v!=null);
+    const going=route.stops.some(v=>v!=null);if(q.up)h=`<div class="top"><button class="back" data-up="1" aria-label="Wróć: ${esc(q.up.name)}">←</button><span>${esc(q.up.name)}</span></div>`+h;
     h+=`<h2>${esc(ST[q.id][0])}</h2><p>${kind}${f&4?'. Położenie przybliżone':''}</p><div class="act">${going?`<button class="main" data-add="${q.id}">Dodaj do trasy</button><button data-back="1">Wróć do trasy</button>`:`<button class="main" data-from="${q.id}">Trasa stąd</button><button data-to="${q.id}">Trasa tutaj</button>`}${T&&!(f&32)&&T.at[q.id]&&T.at[q.id].length?`<button data-reach="${q.id}">Dokąd dojadę <span class="new">nowe</span></button>`:''}</div>`;
     const by1=near[q.id].filter(([i])=>!(f&128&&isTram(i))&&!mateOf.has(i)).sort((p,r)=>p[1]-r[1]).filter(([i],n,l)=>!isTram(i)||l.findIndex(([j])=>isTram(j)&&ST[j][0]===ST[i][0])===n),by2=[...by1.filter(([i])=>!isTram(i)),...by1.filter(([i])=>isTram(i)).slice(0,4)];
     const nb=by2.length?`<h3>Tuż obok</h3><div class="act nb">${by2.map(([i])=>`<button data-st="${i}">${esc(ST[i][0])}${isTram(i)||isFx(i)?`${isFx(i)?HUB.has(i)?'':' '+FXB:` <small>${stopWord(i)}</small>`}`:''}</button>`).join('')}</div>`:'',rl=relList(q,nb);
@@ -597,6 +602,12 @@ function open(q){
   el.innerHTML=h;el.hidden=!h;el.scrollTop=0;ask();
 }
 const stZoom=i=>isBus(i)?240:isTram(i)?130:isFx(i)?120:kFit*9;
+// skąd przyszliśmy, klikając przystanek na karcie: strzałka u góry wraca do tamtej karty, z tym samym przewinięciem i widokiem mapy
+function upFrom(){
+  if(!sel||!['station','rel','line','track','port'].includes(sel.type))return;let n=0;for(let u=sel.up;u;u=u.up)if(++n>20){u.up=undefined;break}
+  const{type,id,key,t,past,all,more,kind,ag,back,up}=sel,h=document.querySelector('#card h2');return{type,id,key,t,past,all,more,kind,ag,back,up,name:type==='station'?ST[id][0]:h?h.textContent:'',scroll:$('card').scrollTop,cam:[k,(W/2-tx)/k,(H/2-ty)/k]};
+}
+function goUp(){const u=sel.up;if(!u)return;open(u);$('card').scrollTop=u.scroll;fly(...u.cam);const b=document.querySelector('#card .back')||$('x');if(b)b.focus({preventScroll:true})}
 const again=()=>{const s=$('card').scrollTop;open(sel);$('card').scrollTop=s}; // odśwież kartę bez przewijania
 $('card').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
@@ -607,8 +618,8 @@ $('card').addEventListener('click',e=>{
   else if(d.mine){if(!b.disabled){mineFromRoute(route.result);b.disabled=true;b.textContent='Dodano do moich tras'}}
   else if(d.reach)enterReach(+d.reach);
   else if(d.train){const p=sel.tr&&livePos(sel.tr,secNow());if(p)toTrain(p)}
-  else if(d.rel){const back=sel.type==='station'?{all:sel.all,more:sel.more,kind:sel.kind,ag:sel.ag,scroll:$('card').scrollTop,cam:[k,(W/2-tx)/k,(H/2-ty)/k]}:null;open({type:'rel',id:+d.of,key:d.rel,t:d.t?+d.t:null,back});const b=sel.hl.legs[0].parts.map(p=>p.box);frame([Math.min(...b.map(q=>q[0])),Math.min(...b.map(q=>q[1])),Math.max(...b.map(q=>q[2])),Math.max(...b.map(q=>q[3]))])}
-  else if(d.home){const f=sel.back||{};open({type:'station',id:+d.home,all:f.all,more:f.more,kind:f.kind,ag:f.ag});$('card').scrollTop=f.scroll||0;const i=+d.home,s=ST[i],q=f.cam;if(q&&Math.abs(s[1]-q[1])*q[0]<W/2&&Math.abs(s[2]-q[2])*q[0]<H/2)fly(...q);else fly(stZoom(i),s[1],s[2])}
+  else if(d.rel){const back=sel.type==='station'?{up:sel.up,all:sel.all,more:sel.more,kind:sel.kind,ag:sel.ag,scroll:$('card').scrollTop,cam:[k,(W/2-tx)/k,(H/2-ty)/k]}:null;open({type:'rel',id:+d.of,key:d.rel,t:d.t?+d.t:null,back});const b=sel.hl.legs[0].parts.map(p=>p.box);frame([Math.min(...b.map(q=>q[0])),Math.min(...b.map(q=>q[1])),Math.max(...b.map(q=>q[2])),Math.max(...b.map(q=>q[3]))])}
+  else if(d.home){const f=sel.back||{};open({type:'station',id:+d.home,up:f.up,all:f.all,more:f.more,kind:f.kind,ag:f.ag});$('card').scrollTop=f.scroll||0;const i=+d.home,s=ST[i],q=f.cam;if(q&&Math.abs(s[1]-q[1])*q[0]<W/2&&Math.abs(s[2]-q[2])*q[0]<H/2)fly(...q);else fly(stZoom(i),s[1],s[2])}
   else if(d.kind!=null){sel.kind=d.kind;if(sel.ag!=null&&!relations(sel.id).some(x=>passes(sel,x.runs[0])))sel.ag=null;again();const f=document.querySelector(`[data-kind="${d.kind}"]`);if(f)f.focus()}
   else if(d.pick){sel.t=+d.pick;again()}
   else if(d.more){sel.more=true;again()}
@@ -617,7 +628,8 @@ $('card').addEventListener('click',e=>{
   else if(d.all){sel.all=true;again()}
   else if(d.opt){route.opt=d.opt;showRoute(true)}
   else if(d.rails){route.rails=true;showRoute(true)}
-  else if(d.st!=null){open({type:'station',id:+d.st});fly(Math.max(k,isBus(+d.st)?240:isTram(+d.st)?110:60),ST[+d.st][1],ST[+d.st][2])}
+  else if(d.up)goUp();
+  else if(d.st!=null){open({type:'station',id:+d.st,up:upFrom()});fly(Math.max(k,isBus(+d.st)?240:isTram(+d.st)?110:60),ST[+d.st][1],ST[+d.st][2])}
   else if(d.line!=null)open({type:'line',id:+d.line});
   else if(d.seg)frame(segs[+d.seg].box);
 });
