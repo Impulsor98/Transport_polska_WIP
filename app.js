@@ -1268,12 +1268,12 @@ function cheapest(){
   return{on:o=>low.includes(o)&&low.length<l.length,all:k.length===l.length,promo};
 }
 // przy „Przyjazd o” pierwsza propozycja to najpóźniejszy wyjazd; „Najszybsza” należy się najkrótszej podróży
-const pksOf=o=>o.legs.some(q=>q.parts.some(g=>g.r&&g.col===PKSC))?['PKS']:[],poOf=o=>o.legs.some(q=>q.parts.some(g=>g.r&&g.col===PLC))?['Polonus']:[],fxOf=o=>[...(o.fx?['FlixBus']:[]),...poOf(o)],
+const pksOf=o=>o.legs.some(q=>q.parts.some(g=>g.r&&g.col===PKSC))?['PKS']:[],fxOf=o=>o.fx?['FlixBus']:[],
   // „Bez IC” mówi coś tylko wtedy, gdy inna propozycja jedzie takim pociągiem
 withIC=o=>o.legs.some(q=>q.parts.some(g=>g.r&&g.r.ex&&!g.r.fx)),anyIC=()=>!route.opts||route.opts.some(withIC),
   noTag=k=>k==='regio'&&!anyIC()||!OPT[k]?[]:[OPT[k]],
   tagNames=o=>{if(!route.opts)return[...o.tags.flatMap(k=>OPT[k]||[]),...fxOf(o),...pksOf(o)];const q=route.opts.reduce((x,y)=>y.min<x.min?y:x);const e=route.opts.reduce((x,y)=>(route.by?y.dep>x.dep:y.arr<x.arr)?y:x);return[...(q===o?['Najszybsza']:o===e?[route.by?'Najpóźniejszy wyjazd':'Wcześniej']:[]),...o.tags.flatMap(k=>k==='fast'?[]:k==='alt'||k==='few'?[]:noTag(k)),...fxOf(o),...pksOf(o),...(!o.changes?['Bezpośrednio']:route.opts.every(x=>x.changes>=o.changes)&&route.opts.some(x=>x.changes>o.changes)?[OPT.few]:[])]};
-const tagCls={'Bezpośrednio':'dir','Oszczędna':'eco','Najmniej przesiadek':'few',FlixBus:'flx',Polonus:'plu',PKS:'pks'};
+const tagCls={'Bezpośrednio':'dir','Oszczędna':'eco','Najmniej przesiadek':'few',FlixBus:'flx',PKS:'pks'};
 const lineOf=g=>g.g[1]||T.ag[g.g[0]][0],optLines=o=>`<span class="lns">${o.legs.flatMap(q=>q.parts.filter(g=>g.r&&!g.stay).map(g=>pill(lineOf(g),g.col)+opoTag(opoTop(g)))).join('')}</span>`;
 const optName=o=>!tagNames(o).length?o.legs.flatMap(q=>q.parts.filter(g=>g.r).map(lineOf)).join(', '):tagNames(o).map((n,i)=>i&&n!=='PKS'&&!n.startsWith('Flix')?n[0].toLowerCase()+n.slice(1):n).join(' i ');
 const priceLine=o=>o.price&&o.price.p?(o.price.p[1]-o.price.p[0]<.01?'ok. ':'')+zlRange(o.price.p):o.price&&o.price.part?(o.price.part[1]-o.price.part[0]<.01?'ok. ':'')+zlRange(o.price.part)+' + bus':'cena nieznana';
