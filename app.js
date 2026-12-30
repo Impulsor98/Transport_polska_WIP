@@ -1936,9 +1936,15 @@ $('ml').onclick=e=>{
   else if(d.way){const q=MINE.list.find(x=>x.id===d.way);if(!q)return;const e=mineEdges(q),w=mineWays(e.pass[0],e.pass[e.pass.length-1]),n=w.findIndex(o=>o.p===q.p);q.p=w[(n+1)%w.length].p;q.pend=true;mineKeep();minePush(q);mineDraw();const f=$('ml').querySelector(`[data-way="${q.id}"]`);if(f)f.focus();if(MINE.woj<0)frame(mineBox(q))}
 };
 const fsOn=()=>document.fullscreenElement||document.webkitFullscreenElement,fsGo=root.requestFullscreen||root.webkitRequestFullscreen;
-const fsText=()=>{$('full').textContent=fsOn()?'Zamknij pełny ekran':'Pełny ekran'};
-$('full').hidden=!fsGo||!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
-$('full').onclick=async()=>{try{if(fsOn())await(document.exitFullscreen||document.webkitExitFullscreen).call(document);else await fsGo.call(root)}catch{$('full').textContent='Pełny ekran zablokowany'}};
+// Gdy przeglądarka nie pozwala na prawdziwy pełny ekran (iPhone, strona osadzona w Claude), zostawiamy na ekranie samą mapę.
+const fsAll=on=>{document.body.classList.toggle('sama',on);fsText();dispatchEvent(new Event('resize'))},fsAlone=()=>document.body.classList.contains('sama');
+const fsText=()=>{$('full').textContent=fsOn()||fsAlone()?'Zamknij pełny ekran':'Pełny ekran'};
+$('full').onclick=async()=>{
+  if(fsAlone())return fsAll(false);
+  try{if(fsOn())return void await(document.exitFullscreen||document.webkitExitFullscreen).call(document);if(fsGo&&(document.fullscreenEnabled||document.webkitFullscreenEnabled)){await Promise.race([fsGo.call(root),new Promise(r=>setTimeout(r,1200))]);if(fsOn())return}}catch{}
+  fsAll(true);
+};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&fsAlone())fsAll(false)});
 for(const e of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(e,fsText);
 $('home').onclick=()=>{const h=route.home;closeRoute();open(h.s);$('card').scrollTop=h.y;fly(...h.cam);const b=$('card').querySelector('[data-from]');if(b)b.focus({preventScroll:true})};
 $('begin').onclick=()=>startRoute([null,null]);
