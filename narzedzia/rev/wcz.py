@@ -30,10 +30,24 @@ for q in dl: # im dalej do ważniejszego przystanku, tym wcześniej widać
     FAR[q[2],q[3]]=max(14,min(165,round(62/max(d,.05))))
 FLV={};TOWNS_=[];bez_=[]
 lev=lambda pop:1.25 if pop>=15000 else 2 if pop>=7000 else 3.2
+# główny przystanek miejscowości: razem wszyscy przewoźnicy i oba kierunki (ta sama nazwa do 250 m); liczą się linie, kursy i bliskość środka
+ow=lambda k,g:PKS[k]['cud'].get(g,(k,PKS[k]['same'].get(g,g)));ile=C.Counter();lin=C.defaultdict(set)
+for k in PKS:
+    for (ln,q,_2),c_ in PKS[k]['runs'].items():
+        n_=sum(bin(v&127).count('1') for v in c_.values())
+        for g in set(q):
+            w=ow(k,g);ile[w]+=n_
+            if n_: lin[w].add((k,ln))
+wsz=C.defaultdict(list)
+for k in PKS:
+    for g in own_[k]: q=PKS[k]['x']['G'][g];wsz[int(q[1][0]//5),int(q[1][1]//5)].append((q[1],q[0],k,g))
 for n,pop,p in sorted(MIA,key=lambda t:-t[1]):
     fl=[(not(HUB.get(i,(0,))[0]),D(p,t[1:3]),i) for i,t in enumerate(FX0['st']) if not t[3]&32 and len(t)<6 and D(p,t[1:3])<2.5 and dr(t[1:3])>4]
     if fl: FLV[min(fl)[2]]=[lev(pop),n];continue
-    c=[(cn*(3 if DW.search(PKS[k]['x']['G'][g][0]) else 1)/(1+D(p,q)),k,g) for q,cn,k,g in allp if not PKS[k]['city'] and abs(q[0]-p[0])<2 and D(p,q)<2]
+    bl=[t for a in(-1,0,1) for b in(-1,0,1) for t in wsz[int(p[0]//5)+a,int(p[1]//5)+b] if D(p,t[0])<2];c=[]
+    for q,nz,k,g in bl:
+        gr_=[t for t in bl if t[1]==nz and D(q,t[0])<.25];L_=set().union(*(lin[t[2:]] for t in gr_));K_=sum(ile[t[2:]] for t in gr_)
+        if K_: c.append((len(L_)**.7*K_**.5*(4.5 if DW.search(nz) else 1.4 if re.search('rynek|centrum(?! handl)|plac|pl\\.',nz,re.I) else 1)*(.4 if re.search(r'\d{4}',nz) else 1)/(.5+D(p,q)),ile[k,g],k,g,len(L_),K_))
     if not c: bez_.append(n);continue
-    _,k,g=max(c);G_=PKS[k]['x']['G'][g];TOWNS_.append([n,G_,k,g,lev(pop)])
+    c=max(c);k,g=c[2:4];TOWNS_.append([n,PKS[k]['x']['G'][g],k,g,lev(pop),c[4],c[5]])
 print('linie wcześniej',{k:len(v) for k,v in FLN.items() if v});print('miast bez kolei',len(MIA),'FlixBus',len(FLV),'autobus',len(TOWNS_),'bez danych',len(bez_),bez_[:12]);print([(t[0],t[1][0],t[2]) for t in TOWNS_][:45]);print('z dala od kolei',len(FAR),C.Counter(min(170,v//20*20) for v in FAR.values()),C.Counter(k for k,_ in FAR).most_common(8))
