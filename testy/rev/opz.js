@@ -1,5 +1,5 @@
 // Opóźnienia: świeże, 50 min i 2 h stare; prawdziwy plik z gałęzi live. Serwuje mapę sam.
-const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),path=require('path');const M='/home/user/mapa-kolejowa/',LIVE=process.argv[2]||'../op/live.json';
+const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),path=require('path');const M='/home/user/mapa-kolejowa/',LIVE=process.argv[2]||'../op/nowy.json';
 const srv=http.createServer((q,r)=>{const f=path.join(M,decodeURIComponent(q.url.split('?')[0].slice(1)));fs.readFile(f,(e,d)=>{r.writeHead(e?404:200,{'content-type':f.endsWith('.html')?'text/html':f.endsWith('.js')?'text/javascript':'application/octet-stream'});r.end(e?'':d)})}).listen(8133,async()=>{
 const J=JSON.parse(fs.readFileSync(LIVE)),t0=Date.parse(J.t),b=await chromium.launch();let bad=0;
 await Promise.all([[2,'świeże'],[50,'50 min'],[120,'2 h']].map(async([m,n])=>{const p=await b.newPage({viewport:{width:390,height:844}});p.on('pageerror',e=>{bad++;console.log('ERR',e.message)});await p.clock.install({time:new Date(t0+m*6e4)});let first=0;const s=Date.now();await p.route('**/live/opoznienia.json',r=>{first=first||Date.now()-s;r.fulfill({body:JSON.stringify(J),contentType:'application/json'})});

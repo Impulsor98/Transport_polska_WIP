@@ -1341,7 +1341,7 @@ function connCard(){
     h+='</ol>';
   });
   if(R.legs.some(l=>l.parts.some(railPart)))h+='<div class="act"><button data-mine="1">Dodaj do moich przejazdów</button></div>';
-  return h+(R.legs.some(l=>l.parts.some(railPart))?opoNote():'')+validity();
+  return h+opoNote(R.legs.some(l=>l.parts.some(railPart)),R.legs.some(l=>l.parts.some(g=>g.r&&g.r.fx)))+validity();
 }
 const stopRows=(l,rel)=>l.map(([v,m])=>`<button data-st="${v}" class="stop"><span>${esc(ST[v][0])}</span><small>${rel?m?minText(m):'start':hm(m)}</small></button>`).join('');
 // czy między tymi chwilami mija noc (jest po drodze 3:00)
@@ -1370,11 +1370,11 @@ function filters(q,all){
 }
 // --- opóźnienia pociągów na żywo. Plik przygotowuje narzedzia/opoznienia/pobierz.js; kurs rozpoznajemy po przewoźniku, numerze i godzinie startu.
 // Strona w Claude nie może pobierać danych z zewnątrz, więc tam opóźnień nie ma. Na GitHub Pages plik leży w gałęzi „live” tego samego repozytorium.
-const OPO={t:0,d:null,min:3,max:90,old:20},opoUrl=(()=>{const h=location.hostname,m=/^([\w-]+)\.github\.io$/.exec(h);if(m)return`https://raw.githubusercontent.com/${m[1]}/${location.pathname.split('/')[1]||h}/live/opoznienia.json`;return h==='localhost'||h==='127.0.0.1'?'live/opoznienia.json':null})();
-const opoOn=()=>!!OPO.d&&Date.now()-OPO.t<OPO.max*6e4;
+const OPO={t:0,d:null,f:{t:0,d:null},min:3,max:90,old:20},opoUrl=(()=>{const h=location.hostname,m=/^([\w-]+)\.github\.io$/.exec(h);if(m)return`https://raw.githubusercontent.com/${m[1]}/${location.pathname.split('/')[1]||h}/live/opoznienia.json`;return h==='localhost'||h==='127.0.0.1'?'live/opoznienia.json':null})();
+const opoOn=(o=OPO)=>!!o.d&&Date.now()-o.t<OPO.max*6e4; // OPO = pociągi, OPO.f = FlixBus
 const opoDays=new Map(),opoVec=(trip,d)=>{
-  if(!opoOn()||T.trip.run[trip].slot!==SLOTS.rail)return 0;let y=opoDays.get(d);if(!y)opoDays.set(d,y=new Date(T.utc+d*864e5).toISOString().slice(0,10).replace(/-/g,''));const D=OPO.d[y];
-  return D&&D[`${T.ag[T.poc[T.trip.run[trip].g][0]][0]}|${T.naz[T.trip.nm[trip]]}|${T.trip.st[trip]}`]||0;
+  const r=T.trip.run[trip],o=r.fx?OPO.f:OPO;if(!opoOn(o)||!r.fx&&r.slot!==SLOTS.rail)return 0;let y=opoDays.get(d);if(!y)opoDays.set(d,y=new Date(T.utc+d*864e5).toISOString().slice(0,10).replace(/-/g,''));const D=o.d[y];
+  return D&&D[r.fx?`${T.poc[r.g][1]}|${T.trip.st[trip]}|${r.arr[r.arr.length-1]}`:`${T.ag[T.poc[T.trip.run[trip].g][0]][0]}|${T.naz[T.trip.nm[trip]]}|${T.trip.st[trip]}`]||0;
 };
 // opóźnienie kursu (numer kursu, dzień rozkładu) w danym miejscu: 0 = odjazd ze startu, 2i-1 = przyjazd na i-tą stację, 2i = odjazd z niej; 'x' = odwołany
 function opo(trip,d,ev){
@@ -1383,18 +1383,18 @@ function opo(trip,d,ev){
 const opoTag=x=>x==='x'?'<span class="opo">odwołany</span>':x>=OPO.min?`<span class="opo">opóźniony ${minText(x)}</span>`:'';
 const depLate=([m,r,i,t])=>opo(t,Math.round((m-T.trip.st[t]-r.dep[i])/1440),2*i),opoDep=g=>g.lt?opo(g.lt[0],g.lt[1],2*g.lt[2]):0,opoArr=g=>g.lt?opo(g.lt[0],g.lt[1],2*g.lt[3]-1):0,opoTop=g=>{const a=opoDep(g),b=opoArr(g);return a==='x'?a:a>=OPO.min?a:b};
 // źródło miewa godzinne przerwy: wtedy piszemy, z której godziny są dane, a po 90 minutach ich nie używamy
-const opoAge=()=>`stan na ${clockF.format(OPO.t)}${Date.now()-OPO.t>OPO.old*6e4?', nowszych danych chwilowo brak':''}`,opoGone=()=>OPO.t&&!opoOn()?`Opóźnień chwilowo brak, ostatnie dane z ${clockF.format(OPO.t)}.`:'';
-const opoNote=()=>opoOn()?`<p>Opóźnienia: PKP PLK, ${opoAge()}.</p>`:opoGone()?`<p>${opoGone()}</p>`:'';
+const opoAge=(o=OPO)=>`stan na ${clockF.format(o.t)}${Date.now()-o.t>OPO.old*6e4?', nowszych danych chwilowo brak':''}`,opoGone=(o=OPO)=>o.t&&!opoOn(o)?`Opóźnień ${o===OPO?'':'FlixBusa '}chwilowo brak, ostatnie dane z ${clockF.format(o.t)}.`:'';
+const opoNote=(rail,fx)=>[rail&&OPO,fx&&OPO.f].filter(Boolean).map(o=>opoOn(o)?`Opóźnienia: ${o===OPO?'PKP PLK':'FlixBus'}, ${opoAge(o)}.`:opoGone(o)).filter(Boolean).map(t=>`<p>${t}</p>`).join('');
 const opoSig=()=>route.opts?route.opts.map(o=>o.legs.map(l=>l.parts.map(g=>g.lt?opoDep(g)+'.'+opoArr(g):'').join()).join()).join('|'):'';
 let opoTimer=0;async function opoLoad(){
   clearTimeout(opoTimer);if(!opoUrl)return;opoTimer=setTimeout(opoLoad,12e4);if(document.hidden||!T)return;
-  try{const q=await fetch(opoUrl,{cache:'no-cache'});if(!q.ok)return;const J=await q.json(),t=Date.parse(J.t);if(J.v!==1||!t||!J.d||typeof J.d!=='object')return;const was=opoSig(),on=opoOn();OPO.t=t;OPO.d=J.d;LIVE.b=null;
-    if(sel&&sel.type==='live'){liveInfo();ask()}else if(sel&&sel.type==='rel')relWay();else if(sel&&sel.type==='station'&&$('deps'))$('deps').innerHTML=depBox(sel);else if(sel&&sel.type==='route'&&(was!==opoSig()||on!==opoOn()))again()}catch{}
+  try{const q=await fetch(opoUrl,{cache:'no-cache'});if(!q.ok)return;const J=await q.json(),was=opoSig(),oks=()=>opoOn()+'|'+opoOn(OPO.f),on=oks();if(J.v!==1)return;for(const[o,x]of[[OPO,J],[OPO.f,J.f]]){const t=x&&Date.parse(x.t);if(t&&x.d&&typeof x.d==='object'){o.t=t;o.d=x.d}}LIVE.b=null;
+    if(sel&&sel.type==='live'){liveInfo();ask()}else if(sel&&sel.type==='rel')relWay();else if(sel&&sel.type==='station'&&$('deps'))$('deps').innerHTML=depBox(sel);else if(sel&&sel.type==='route'&&(was!==opoSig()||on!==oks()))again()}catch{}
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)opoLoad()});
 function depBox(q){
-  const n=q.more?30:6,now=nowMin(),l=departures(q.id,now,n,3,r=>passes(q,r));if(opoOn()&&!isTram(q.id)){const L=departures(q.id,now-240,1e3,0,r=>r.slot===SLOTS.rail&&passes(q,r)).filter(x=>x[0]<now&&x[0]+depLate(x)>=now);l.unshift(...L)}q.next=l.length?Math.min(...l.map(x=>x[0]+(x[0]<now?depLate(x):0))):null;if(!l.length)return'<h3>Najbliższe odjazdy</h3><p>Brak odjazdów w najbliższych dniach.</p>';
-  return`<h3>Najbliższe odjazdy</h3><ul class="deps">${l.map(x=>{const[t,r]=x,g=T.poc[r.g],y=r.S.st[r.S.st.length-1],dn=dayName(t);return`<li><button data-rel="${esc(relKey(r))}" data-of="${q.id}" data-t="${t}" data-end="${y}"><time>${hm(t)}${dn?`<small>${dn}</small>`:''}</time>${pill(g[1]||T.ag[g[0]][0],colAg(g))}<span>${esc(ST[y][0])} ${opoTag(depLate(x))}</span></button></li>`}).join('')}</ul>${isTram(q.id)?'':opoNote()}${q.more||l.length<n?'':'<div class="act"><button data-more="1">Więcej odjazdów</button></div>'}`;
+  const n=q.more?30:6,now=nowMin(),l=departures(q.id,now,n,3,r=>passes(q,r));if(opoOn()||opoOn(OPO.f)){const L=departures(q.id,now-240,1e3,0,r=>(r.slot===SLOTS.rail||r.fx)&&passes(q,r)).filter(x=>x[0]<now&&x[0]+depLate(x)>=now);l.unshift(...L)}q.next=l.length?Math.min(...l.map(x=>x[0]+(x[0]<now?depLate(x):0))):null;if(!l.length)return'<h3>Najbliższe odjazdy</h3><p>Brak odjazdów w najbliższych dniach.</p>';
+  return`<h3>Najbliższe odjazdy</h3><ul class="deps">${l.map(x=>{const[t,r]=x,g=T.poc[r.g],y=r.S.st[r.S.st.length-1],dn=dayName(t);return`<li><button data-rel="${esc(relKey(r))}" data-of="${q.id}" data-t="${t}" data-end="${y}"><time>${hm(t)}${dn?`<small>${dn}</small>`:''}</time>${pill(g[1]||T.ag[g[0]][0],colAg(g))}<span>${esc(ST[y][0])} ${opoTag(depLate(x))}</span></button></li>`}).join('')}</ul>${opoNote(l.some(x=>x[1].slot===SLOTS.rail),l.some(x=>x[1].fx))}${q.more||l.length<n?'':'<div class="act"><button data-more="1">Więcej odjazdów</button></div>'}`;
 }
 // wszystkie linie i relacje przez stację, w obu kierunkach; x i y to krańce najczęstszej trasy
 function relations(v){
@@ -1435,11 +1435,12 @@ const TRI='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd"
 function wayRows(q,a,pick,o){
   const S=a.S.st,N=S.length-1,tr=q.tr,t=tr?secNow():0;let on=false,late=0,h='';
   if(tr){const p=livePos(tr,t),x=t-tr.s;on=!tr.off&&x>=0&&x<tr.arr[N];late=tr.off?'x':on?tr.late:depLate(pick);h+=`<div class="now"><p>${[trainAt(tr,t),opoTag(late)].filter(Boolean).join(' ')}</p>${p?'<button data-train="1" aria-label="Przybliż na pociąg" title="Przybliż na pociąg"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>':''}</div>`}
-  const row=i=>{const v=S[i],at=pick?hm(o+(i<N?a.dep[i]:a.arr[i])):i?minText(a.arr[i]):'start',e=tr&&!tr.off?Math.round(i<N?tr.dep[i]-a.dep[i]:tr.arr[i]-a.arr[i]):0,was=on&&(tr.go?i<=tr.h:i<tr.h),here=on&&i===tr.h;
+  const fd=!tr&&a.fx&&pick?Math.round((o-T.trip.st[pick[3]])/1440):null;if(fd!=null){late=depLate(pick);if(!late)late=opo(pick[3],fd,1e4);const x=opoTag(late);if(x)h+=`<div class="now"><p>${x}</p></div>`}
+  const row=i=>{const v=S[i],at=pick?hm(o+(i<N?a.dep[i]:a.arr[i])):i?minText(a.arr[i]):'start',e=tr&&!tr.off?Math.round(i<N?tr.dep[i]-a.dep[i]:tr.arr[i]-a.arr[i]):fd!=null&&late!=='x'?opo(pick[3],fd,i<N?2*i:2*i-1):0,was=on&&(tr.go?i<=tr.h:i<tr.h),here=on&&i===tr.h;
     return`<button class="pt${i?'':' first'}${i===N?' last':''}${v===q.id?' me':''}${was?' was':''}${here?tr.go?' go':' at':''}" data-st="${v}"><time>${at}</time><b>${esc(ST[v][0])}</b>${e>=OPO.min?`<small>ok. ${hm(o+(i<N?a.dep[i]:a.arr[i])+e)}</small>`:''}${here?`<i class="ti${late>=OPO.min?' late':''}">${TRI}</i>`:''}</button>`};
   const cut=on&&tr.h>3?tr.h:1,mid=S.slice(1,cut).map((v,i)=>row(i+1)).join('');
   h+=`<div class="ride line${pick?'':' rel'}" style="--c:${cssCol(colAg(T.poc[a.g]))}">${row(0)}${mid?`<details${q.past?' open':''}><summary>${cut-1} ${cut-1>1&&(cut-1)%10>1&&(cut-1)%10<5&&((cut-1)%100<10||(cut-1)%100>20)?'minięte przystanki':'miniętych przystanków'}</summary>${mid}</details>`:''}${S.slice(cut).map((v,i)=>row(i+cut)).join('')}</div>`;
-  return h+(tr&&T.ag[T.poc[a.g][0]][0]!=='METRO'?opoNote():'');
+  return h+opoNote(tr&&T.ag[T.poc[a.g][0]][0]!=='METRO',a.fx&&pick);
 }
 let relTimer=0,relMin=null;
 function relWay(){const w=$('way');if(!w||!sel||sel.type!=='rel'||!sel.way)return;const d=w.querySelector('details'),f=document.activeElement;if(d)sel.past=d.open;const key=f&&w.contains(f)?f.dataset.st:null;w.innerHTML=sel.way();if(key!=null){const b=w.querySelector(`[data-st="${key}"]`);if(b)b.focus({preventScroll:true})}ask()}
@@ -1706,10 +1707,10 @@ function liveInfo(){
   $('lk').innerHTML=[...by].sort((a,b)=>b[1].n-a[1].n).map(([kd,e])=>`<button type="button" data-only="${esc(kd)}" aria-pressed="${LIVE.only===kd}"><i style="background:${cssCol(colAg(e.g))}"></i><span>${esc(kd)}</span><small>${e.n}</small></button>`).join('');
   if(foc){const f=[...$('lk').children].find(b=>b.dataset.only===foc);if(f)f.focus()}
   const P=LIVE.pick,el=$('lt');el.hidden=!P;if(!P){el.innerHTML='';return}
-  const r=T.trip.run[P.i],g=T.poc[r.g],q={i:P.i,d:P.d,s:1440*P.d+T.trip.st[P.i],r,h:0},x=t-q.s,S=r.S.st,N=S.length-1,no=T.naz[T.trip.nm[P.i]];livePos(q,t);const z=lateCls(q.late);
+  const r=T.trip.run[P.i],g=T.poc[r.g],q={i:P.i,d:P.d,s:1440*P.d+T.trip.st[P.i],r,h:0},x=t-q.s,S=r.S.st,N=S.length-1,no=T.naz[T.trip.nm[P.i]];livePos(q,t);const kn=liveVer()&&opoVec(P.i,P.d),late=!kn||q.off?0:x<0?opo(P.i,P.d,0):x>=q.arr[N]?opo(P.i,P.d,1e4):q.late,z=lateCls(late); // „o czasie” tylko, gdy źródło podaje dane tego pociągu
   const at=trainAt(q,t);
   const open_=el.querySelector('details')&&el.querySelector('details').open,sc=el.querySelector('ol')?el.querySelector('ol').scrollTop:0;
-  el.innerHTML=`${trainHead(g,no)}<p class="nx">${esc(ST[S[0]][0])} – ${esc(ST[S[N]][0])}</p><p>${at}</p>${q.off?`<p>${opoTag('x')}</p>`:z>=0?`<p><span class="opo l${z}">opóźniony ${minText(q.late)}</span></p>`:''}<details${open_?' open':''}><summary>Wszystkie stacje (${S.length})</summary><ol tabindex="0">${S.map((v,n)=>`<li${x>=q.dep[n]||n===N&&x>=q.arr[n]?' class="was"':''}><span>${esc(ST[v][0])}</span><time>${hm(q.s+(n?q.arr[n]:q.dep[0]))}</time></li>`).join('')}</ol></details>`;
+  el.innerHTML=`${trainHead(g,no)}<p class="nx">${esc(ST[S[0]][0])} – ${esc(ST[S[N]][0])}</p><p>${at}</p>${q.off?`<p>${opoTag('x')}</p>`:z>=0?`<p><span class="opo l${z}">opóźniony ${minText(late)}</span></p>`:kn?'<p><span class="opo okt">o czasie</span></p>':''}<details${open_?' open':''}><summary>Wszystkie stacje (${S.length})</summary><ol tabindex="0">${S.map((v,n)=>`<li${x>=q.dep[n]||n===N&&x>=q.arr[n]?' class="was"':''}><span>${esc(ST[v][0])}</span><time>${hm(q.s+(n?q.arr[n]:q.dep[0]))}</time></li>`).join('')}</ol></details>`;
   if(sc)el.querySelector('ol').scrollTop=sc;
 }
 // w tempie 60× pociągi jadą z każdą klatką ekranu, inaczej tak często, żeby przesunęły się najwyżej o około ćwierć piksela
