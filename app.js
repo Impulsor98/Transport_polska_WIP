@@ -584,7 +584,7 @@ function open(q){
     const by1=near[q.id].filter(([i])=>!(f&128&&isTram(i))&&!mateOf.has(i)).sort((p,r)=>p[1]-r[1]).filter(([i],n,l)=>!isTram(i)||l.findIndex(([j])=>isTram(j)&&ST[j][0]===ST[i][0])===n),by2=[...by1.filter(([i])=>!isTram(i)),...by1.filter(([i])=>isTram(i)).slice(0,4)];
     const nb=by2.length?`<h3>Tuż obok</h3><div class="act nb">${by2.map(([i])=>`<button data-st="${i}">${esc(ST[i][0])}${isTram(i)||isFx(i)?`${isFx(i)?HUB.has(i)?'':' '+FXB:` <small>${stopWord(i)}</small>`}`:''}</button>`).join('')}</div>`:'',rl=relList(q,nb);
     h+=rl.includes(nb)?rl:rl+nb;
-    h+=`<details class="rail"${by.size?'':' hidden'}><summary>${f&256?'Linie autobusowe':f&128?stopWord(q.id)==='tramwaj'?'Linie tramwajowe':'Linie tramwajowe i autobusowe':f&64?'Linie metra':'Linie kolejowe'} (${by.size})</summary><ul>`;
+    h+=`<details class="rail"${by.size?'':' hidden'}><summary>${f&256?'Linie autobusowe':f&128?stopWord(q.id)==='tramwaj'?'Linie tramwajowe':'Linie tramwajowe i autobusowe':f&64?'Linie metra':'Tory kolejowe'} (${by.size})</summary><ul>`;
     for(const[l,ss]of by)h+=`<li><button data-line="${l}">${badge(l)}<span>${esc(LN[l][1])}</span></button>${f&128?'':ss.map(s=>`<p>${ss.length>1?between(s)+': '+status(s):status(s)}</p>`).join('')}</li>`;
     h+='</ul></details>';
   }else{
@@ -1369,7 +1369,7 @@ function relList(q,nb){
   if(!T)return'<p>Wczytuję rozkład…</p>';
   if(isTram(q.id)&&packsAt(q.id).length&&!T.at[q.id].length)return'<p>Wczytuję rozkład autobusów…</p>';const all=relations(q.id),l=all.filter(x=>passes(q,x.runs[0]));if(!all.length)return`<p>W rozkładzie na ${day(T.od)} – ${day(T.do)} ${isTram(q.id)?'nie zatrzymuje się tu żaden '+(isBus(q.id)?'autobus':'tramwaj')+(CT[ST[q.id][4]][3]?'. '+esc(CT[ST[q.id][4]][0])+' nie udostępnia rozkładu tramwajów, więc znamy tylko tory i przystanki':''):'nie zatrzymuje się tu żaden pociąg'}.${near[q.id].some(([i])=>T.at[i].length)?' Sprawdź stacje tuż obok.':''}</p>`;
   q.hl=highlight(q.id,l.flatMap(r=>r.runs),true);const rough=all.some(x=>tramG(x.g))&&all.some(x=>tramG(x.g)&&oldOf(T.ag[x.g[0]][3]))?OLDT(PK.find(p=>p.old&&all.some(x=>tramG(x.g)&&T.ag[x.g[0]][3]===p.ct))):all.some(x=>tramG(x.g))&&all.some(x=>T.ag[x.g[0]][4])?'<p>Przewoźnik nie podał jeszcze rozkładu na wszystkie te dni. W brakujące dni pokazujemy kursy z podobnego dnia.</p>':'';const some=q.all?l:l.slice(0,12);
-  return`${filters(q,all)}<div id="deps">${depBox(q)}</div>${nb}<h3>Trasy (${l.length})</h3><ul>${some.map(r=>relRow(r,q.id)).join('')}</ul>${some.length<l.length?`<div class="act"><button data-all="1">Pokaż wszystkie trasy</button></div>`:''}${rough}${validity()}`;
+  return`${filters(q,all)}<div id="deps">${depBox(q)}</div>${nb}<h3>Linie (${l.length})</h3><ul>${some.map(r=>relRow(r,q.id)).join('')}</ul>${some.length<l.length?`<div class="act"><button data-all="1">Pokaż wszystkie linie</button></div>`:''}${rough}${validity()}`;
 }
 const nice=s=>s&&s===s.toUpperCase()?s.toLowerCase().replace(/(^|[\s-])(\S)/g,(_,a,b)=>a+b.toUpperCase()):s;
 function relHead(r,pick,S){
