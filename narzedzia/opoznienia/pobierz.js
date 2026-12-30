@@ -1,5 +1,6 @@
 // Opóźnienia pociągów: pobiera dane na żywo, porównuje z rozkładem mapy (trains.js) i zapisuje mały plik dla przeglądarki.
 // Źródło: PKP PLK, Otwarte Dane Kolejowe; opracowanie Mikołaj Kuranowski (mkuran.pl/gtfs), CC BY 4.0.
+// Zapas, gdy powyższe źródło stoi: gtfs.kasznia.net (kasmar00/gtfs-polish-trains), CC BY 4.0.
 // FlixBus: FlixMobility Tech GmbH, GTFS-Realtime, licencja ODbL (transport.data.gouv.fr). Kursy rozpoznaje tabela flixkursy.json (narzedzia/flix/kursy.py).
 // Użycie: node pobierz.js trains.js wynik.json [plik-pociągów.json [plik-flixbusa.pb]]
 const fs=require('fs');
@@ -41,7 +42,8 @@ function convert(live,src){
     const best=fit.map(r=>[r,late(r)]).sort((a,b)=>bad(a[1])-bad(b[1]))[0],l=best[1];
     if(l.filter(x=>x<-10).length>l.length/4){n.inneStacje++;continue} // to nie ten sam kurs
     n.dopasowane++;const v=[];let last=0;l.forEach((x,i)=>{x=Math.max(0,x);if(x<2)x=0;if(x!==last){v.push(i,x);last=x}}); // tylko miejsca, w których opóźnienie się zmienia
-    if(v.length)n.opoznione++;out[best[0].key]=v; // pusta lista = pociąg jedzie o czasie; brak wpisu = brak danych
+    if(v.length)n.opoznione++;else if(u.pewne===0&&best[0].st<now-localMin(u.start_date+'T00:00:00',live.timestamp.slice(0,10))){n.niepewne=(n.niepewne||0)+1;continue} // powinien już jechać, a źródło nic nie potwierdza
+    out[best[0].key]=v; // pusta lista = pociąg jedzie o czasie; brak wpisu = brak danych
   }
   return{plik:{v:1,t:new Date(live.timestamp).toISOString(),d},n};
 }
@@ -53,6 +55,34 @@ function pb(b){
   return o;
 }
 const maxInt=2**31;
+// --- zapasowe źródło pociągów: GTFS-Realtime z pełnymi godzinami; numery pociągów są w trips.txt wielkiego archiwum, więc pobieramy z niego tylko ten plik
+const ZAPAS='https://gtfs.kasznia.net/rt/polish-trains.pb',ZAPAS_ZIP='https://gtfs.kasznia.net/static/polish-trains.zip';
+async function kawalek(zakres){const r=await fetch(ZAPAS_ZIP,{headers:{Range:'bytes='+zakres},signal:AbortSignal.timeout(60000)});if(r.status!==206)throw new Error('Zapasowe źródło nie podaje części pliku: '+r.status);return Buffer.from(await r.arrayBuffer())}
+async function numery(){
+  const b=await kawalek('-65536'),e=b.lastIndexOf(Buffer.from([80,75,5,6]));if(e<0)throw new Error('Nieznany format zapasowego archiwum');
+  let p=e-b.readUInt32LE(e+12),at=null;if(p<0)throw new Error('Nieznany format zapasowego archiwum');
+  while(b.readUInt32LE(p)===0x02014b50){const n=b.readUInt16LE(p+28),name=b.toString('utf8',p+46,p+46+n);if(name==='trips.txt')at=[b.readUInt32LE(p+42),b.readUInt32LE(p+20)];p+=46+n+b.readUInt16LE(p+30)+b.readUInt16LE(p+32)}
+  if(!at)throw new Error('Brak trips.txt w zapasowym archiwum');
+  const z=await kawalek(at[0]+'-'+(at[0]+at[1]+1023)),o=30+z.readUInt16LE(26)+z.readUInt16LE(28),L=require('zlib').inflateRawSync(z.subarray(o,o+at[1])).toString('utf8').split(/\r?\n/);
+  const H=L[0].replace(/^\ufeff/,'').split(','),i=H.indexOf('trip_id'),j=H.indexOf('trip_short_name');if(i!==0||j<0)throw new Error('Nieznany format trips.txt');
+  const m=new Map();for(const l of L.slice(1)){const q=(l.match(/("([^"]|"")*"|[^,]*)(,|$)/g)||[]).map(x=>x.replace(/,$/,'').replace(/^"|"$/g,''));if(q[i])m.set(q[i],q[j]||'')}return m;
+}
+const przes=new Map(),lokalnie=t=>{const h=Math.floor(t/3600);let o=przes.get(h);if(o==null)przes.set(h,o=+new Intl.DateTimeFormat('en',{timeZone:'Europe/Warsaw',timeZoneName:'longOffset'}).formatToParts(t*1e3).find(p=>p.type==='timeZoneName').value.slice(4,6));return new Date((t+o*3600)*1e3).toISOString().slice(0,19)+'+0'+o+':00'};
+function zZapasu(buf,num){ // do postaci głównego źródła
+  const F=pb(buf),ts=pb(F[1][0])[3][0],out=[];let bez=0;
+  for(const e of F[2]||[]){
+    const E=pb(e);if(!E[3])continue;const U=pb(E[3][0]),T=pb(U[1][0]),id=T[1][0].toString(),k=/^PLK_([A-Z]+)_/.exec(id);if(!k||!T[3])continue;const no=num.get(id);if(no==null){bez++;continue}
+    const d=T[3][0].toString();let pewne=0;const st=(U[2]||[]).map(x=>{const q=pb(x),t=a=>{if(!a)return null;const o=pb(a[0]);if(!o[2])return null;if(!(o[3]||[0])[0]&&o[2][0]<=ts)pewne=1;return lokalnie(o[2][0])};return{arrival:t(q[2]),departure:t(q[3])}});
+    out.push({agency_id:k[1],start_date:d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6),numbers:[no],cancelled:(T[4]||[0])[0]===3,stop_times:st,pewne});
+  }
+  return{timestamp:lokalnie(ts),trip_updates:out,bez};
+}
+let NUM=null,NUMt=0;
+async function pobierzZapas(){
+  const r=await fetch(ZAPAS,{signal:AbortSignal.timeout(60000)});if(!r.ok)throw new Error('Zapasowe źródło odpowiedziało '+r.status);const b=Buffer.from(await r.arrayBuffer());
+  if(!NUM||Date.now()-NUMt>6*36e5){NUM=await numery();NUMt=Date.now()}let l=zZapasu(b,NUM);
+  if(l.bez>l.trip_updates.length*.05&&Date.now()-NUMt>6e5){NUM=await numery();NUMt=Date.now();l=zZapasu(b,NUM)}return l;
+}
 // opóźnienia FlixBusa: "linia|odjazd|czas jazdy" -> jak przy pociągach
 function convertFlix(buf,table){
   const F=pb(buf),ts=pb(F[1][0])[3][0]*1e3,d={},n={wszystkie:(F[2]||[]).length,naMapie:0,opoznione:0,odwolane:0};if(!ts)throw new Error('Nieznany format danych FlixBusa');
@@ -86,12 +116,17 @@ const flixbusy=(buf,table)=>{const{plik,n}=convertFlix(buf,table);console.log('F
 const stan={p:null,f:null},zapisz=()=>fs.writeFileSync(outPath,JSON.stringify({v:1,...stan.p,...(stan.f?{f:stan.f}:{})}));
 // Praca ciągła: MINUTY=170 CO=3 WYSLIJ="polecenie" – co kilka minut sprawdza źródła i wysyła plik, gdy są nowe dane.
 // Błąd (np. plik ucięty w połowie) nie przerywa pracy: po 30 sekundach próbuje jeszcze raz. Źródła są od siebie niezależne.
+const STARE=6*6e4; // po tylu minutach bez nowych danych sięgamy po zapas
 async function ciagle(src,table,min){
   const co=(+process.env.CO||3)*6e4,end=Date.now()+min*6e4,cmd=process.env.WYSLIJ;let tag=null,ok=0,nowe=false;
   for(;;){
     const t0=Date.now();let zle=0;const blad=e=>{zle=1;console.log(new Date().toISOString(),'błąd:',e.message)};
     await Promise.all([
-      (async()=>{try{const q=await pobierz(tag);if(q.live){const p=pociagi(q.live,src);if(!stan.p||p.t!==stan.p.t){stan.p=p;nowe=true}}tag=q.tag;ok++}catch(e){tag=null;blad(e)}})(),
+      (async()=>{
+        const biore=p=>{if(!stan.p||p.t>stan.p.t){stan.p=p;nowe=true}};
+        try{const q=await pobierz(tag);if(q.live)biore(pociagi(q.live,src));tag=q.tag;ok++}catch(e){tag=null;blad(e)}
+        if(!stan.p||Date.now()-Date.parse(stan.p.t)>STARE)try{console.log('główne źródło stoi, biorę zapasowe');biore(pociagi(await pobierzZapas(),src));ok++}catch(e){blad(e)}
+      })(),
       (async()=>{try{const f=flixbusy(await pobierzFlix(),table);if(!stan.f||f.t!==stan.f.t){stan.f=f;nowe=true}ok++}catch(e){blad(e)}})()]);
     if(nowe)try{zapisz();if(cmd)require('child_process').execSync(cmd,{stdio:'inherit',timeout:60000});nowe=false}catch(e){blad(e)}
     const wait=Math.max(1e3,t0+(zle?Math.min(co,3e4):co)-Date.now());if(Date.now()+wait>end)break;await new Promise(r=>setTimeout(r,wait));
@@ -103,4 +138,4 @@ async function main(){
   stan.p=pociagi(localPath?JSON.parse(fs.readFileSync(localPath,'utf8')):(await pobierz()).live,src);stan.f=flixbusy(localFlix?fs.readFileSync(localFlix):await pobierzFlix(),table);zapisz();
 }
 if(require.main===module)main().catch(e=>{console.error(e.message);process.exit(1)});
-module.exports={convert,convertFlix};
+module.exports={convert,convertFlix,zZapasu,numery,pb};

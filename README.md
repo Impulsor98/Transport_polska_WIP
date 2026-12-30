@@ -29,7 +29,7 @@ Ulubione i przebyte trasy zapisują się w przeglądarce.
 
 ## Opóźnienia pociągów i FlixBusa
 
-`narzedzia/opoznienia/pobierz.js` pobiera dane PKP PLK (Otwarte Dane Kolejowe, opracowanie [Mikołaj Kuranowski](https://mkuran.pl/gtfs/), CC BY 4.0), dopasowuje je do `trains.js` i zapisuje mały plik. Mapa odświeża go co 2 minuty, a danych starszych niż 90 minut nie używa. Źródło miewa przerwy, nawet godzinne; wtedy mapa podaje, z której godziny są dane.
+`narzedzia/opoznienia/pobierz.js` pobiera dane PKP PLK (Otwarte Dane Kolejowe, opracowanie [Mikołaj Kuranowski](https://mkuran.pl/gtfs/), CC BY 4.0), dopasowuje je do `trains.js` i zapisuje mały plik. Mapa odświeża go co 2 minuty, a danych starszych niż 90 minut nie używa. Główne źródło miewa przerwy, nawet godzinne; po 6 minutach bez nowych danych program bierze zapasowe (gtfs.kasznia.net). Gdy stoją oba, mapa podaje, z której godziny są dane.
 
 FlixBus ma osobne źródło (GTFS-Realtime, ODbL). Kursy rozpoznaje tabela `narzedzia/opoznienia/flixkursy.json`; po każdej zmianie `flixrj.js` trzeba ją zbudować od nowa skryptem `narzedzia/flix/kursy.py`.
 
