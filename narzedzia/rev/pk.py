@@ -11,6 +11,8 @@ def wst(f,n): # drobiazgi pojedynczych miast: numery słupków, numery dróg, �
     n=re.sub(r'\s*\[(NŻ|nż)\]|,?\s*\(?na żądanie\)?','',n).replace('""','"')
     if f=='tarnow': n=re.sub(r'\s+\d\d\s*(?=-|$)',' ',re.sub(r'^Tarnów, ','',n));n=re.sub(r'\s+-\s*(?=\S)',' - ',n)
     if f in('koszalin','krosno','zabki','lomianki'): n=re.sub(r'\s+\d{2,3}[A-Z]?$','',n.strip())
+    if f=='wloclawek': n=re.sub(r'\s+\d\d[A-Z]?$','',re.sub(r'\s*\bn/ż$','',n.strip()))
+    if f=='zywiec': n=re.sub(r'\s*\(\d+\)$','',n)
     if f=='szczytno': n=re.sub(r'\s*\d\d\s*\([\d_]+\)$','',n)
     if f=='zakopane': n=re.sub(r'\s+st\. ?\d+$','',n)
     if f=='opoczno': n=re.sub(r'\s*/\s*([^/]+?)\s*/\s*$',r' - \1',re.sub(r'\s*/\s*posesja[^/]*/','',n))
