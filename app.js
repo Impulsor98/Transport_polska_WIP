@@ -1585,7 +1585,6 @@ cv.addEventListener('keydown',e=>{
 });
 $('zi').onclick=()=>fly(k*1.8,(W/2-tx)/k,(H/2-ty)/k);
 $('zo').onclick=()=>fly(k/1.65,(W/2-tx)/k,(H/2-ty)/k);
-$('zf').onclick=()=>{halt();if(inMode()&&sel.type==='mine')wojFrame();else if(inMode())frame(EXT);else fit()};
 $('mode').onclick=()=>{bgMode=isDark()?'light':'dark';store('mapa-tlo',bgMode);readTheme()};
 // --- wyszukiwarka
 let IDX=null;const LN0=LN.length,getIdx=()=>{if(!IDX){IDX=[];for(let i=0;i<PN;i++){const s=ST[i];if(s[0])IDX.push([fold(isTram(i)?s[0]+' '+CT[s[4]][0]+' tramwaj':s[3]&1024?s[0]+' flixbus'+(isDw(i)?' dworzec pks d.a.':''):s[0]),i])}for(const i in DATA.alias)if(DATA.alias[i])IDX.push([fold(DATA.alias[i]),+i])}return IDX};
@@ -1715,7 +1714,7 @@ function trainAt(q,t){
 }
 function liveInfo(){
   if(!T){$('ln').textContent='Wczytuję rozkład…';return}
-  const t=liveNow(),by=new Map();let n=0;const lt=[0,0];for(const q of liveList(t)){if(!livePos(q,t))continue;const z=lateCls(q.late);if(z>=0)lt[z]++;const g=T.poc[q.r.g],kd=liveKind(g),e=by.get(kd)||{n:0,g};e.n++;by.set(kd,e);if(T.ag[g[0]][0]!=='METRO')n++}
+  const t=liveNow(),by=new Map();let n=0;const lt=[0,0];for(const q of liveList(t)){if(!livePos(q,t))continue;const z=lateCls(q.late),g=T.poc[q.r.g],kd=liveKind(g),e=by.get(kd)||{n:0,g};e.n++;by.set(kd,e);if(z>=0&&(!LIVE.only||LIVE.only===kd))lt[z]++;if(T.ag[g[0]][0]!=='METRO')n++}
   $('ln').textContent=`${n} ${n%10>1&&n%10<5&&(n%100<10||n%100>20)?'pociągi':'pociągów'} w trasie. ${liveVer()?`Pozycje z rozkładu i opóźnień PKP PLK, ${opoAge()}.`:'Pozycje z rozkładu'+(LIVE.own||!opoGone()?', bez opóźnień.':'. '+opoGone())}`;
   $('ld').hidden=!liveVer();$('ld').innerHTML=['poniżej 15 min','15 min i więcej'].map((w,i)=>`<span><i style="border-color:${LATEC[i]}"></i>Opóźnione ${w}<b>${lt[i]}</b></span>`).join('');
   const foc=document.activeElement&&document.activeElement.dataset.only;
@@ -1845,7 +1844,7 @@ function mineSum(){
 // odznaki: [grupa, [[nazwa, ile jest, ile trzeba, opis postępu], ...]]
 function mineGoals(){
   const t=MINE.tot,step=(v,l,u)=>l.map(n=>[`${numPl(n)} ${u(n)}`,v,n,`${numPl(Math.min(v,n))} z ${numPl(n)}`]),pl=(a,b)=>n=>n%10>1&&n%10<5&&(n%100<10||n%100>20)?a:b;
-  return[['Kilometry, razem z powtórkami',step(t.all,[100,500,1000,5000,10000,25000],()=>'km')],['Liczba przejazdów',step(t.n,[10,20,50,100,250],pl('przejazdy','przejazdów'))],['Różne stacje na trasie',step(t.st,[100,500,1000],pl('stacje','stacji'))],
+  return[['Przejechane kilometry',step(t.all,[100,500,1000,5000,10000,25000],()=>'km')],['Liczba przejazdów',step(t.n,[10,20,50,100,250],pl('przejazdy','przejazdów'))],['Różne stacje na trasie',step(t.st,[100,500,1000],pl('stacje','stacji'))],
     ['Cała Polska',[['Każde województwo',t.wj,16,`${t.wj} z 16`],...[10,25,50,100].map(n=>[`${n}% sieci kolejowej`,t.pc,n===100?99.5:n,`${t.pc.toFixed(1).replace('.',',')}%`])]],
     ['Wszystkie linie w województwie',WJ.map((w,i)=>[w.name,MINE.wp[i],99.5,`${numPl(MINE.wo[i])} z ${numPl(MINE.wt[i])} km`]).sort((a,b)=>b[1]-a[1])]];
 }
@@ -1938,8 +1937,8 @@ $('ml').onclick=e=>{
 const fsOn=()=>document.fullscreenElement||document.webkitFullscreenElement,fsGo=root.requestFullscreen||root.webkitRequestFullscreen;
 // Gdy przeglądarka nie pozwala na prawdziwy pełny ekran (iPhone, strona osadzona w Claude), zostawiamy na ekranie samą mapę.
 const fsAll=on=>{document.body.classList.toggle('sama',on);fsText();dispatchEvent(new Event('resize'))},fsAlone=()=>document.body.classList.contains('sama');
-const fsText=()=>{$('full').textContent=fsOn()||fsAlone()?'Zamknij pełny ekran':'Pełny ekran'};
-$('full').onclick=async()=>{
+const fsText=()=>{const on=!!fsOn()||fsAlone(),t=on?'Zamknij pełny ekran':'Pełny ekran',b=$('zf');b.title=t;b.setAttribute('aria-label',t);b.setAttribute('aria-pressed',on);b.querySelector('path').setAttribute('d',on?'M7 2v5H2M18 7h-5V2M13 18v-5h5M2 13h5v5':'M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5')};
+$('zf').onclick=async()=>{
   if(fsAlone())return fsAll(false);
   try{if(fsOn())return void await(document.exitFullscreen||document.webkitExitFullscreen).call(document);if(fsGo&&(document.fullscreenEnabled||document.webkitFullscreenEnabled)){await Promise.race([fsGo.call(root),new Promise(r=>setTimeout(r,1200))]);if(fsOn())return}}catch{}
   fsAll(true);
