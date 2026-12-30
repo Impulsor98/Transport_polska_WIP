@@ -1,0 +1,6 @@
+// prawdziwe zbliżanie kółkiem: cała Polska -> blisko -> z powrotem
+const {chromium}=require('playwright');const fs=require('fs');(async()=>{const b=await chromium.launch();
+for(const v of['app.prev.js','/home/user/mapa-kolejowa/app.js'])for(const [n,o] of [['1280x860',{viewport:{width:1280,height:860}}],['1920x1080',{viewport:{width:1920,height:1080}}],['telefon',{viewport:{width:390,height:800},deviceScaleFactor:3}]]){
+const p=await b.newPage(o);p.on('pageerror',e=>console.log('ERR',e.message));await p.route('**/app.js',r=>r.fulfill({body:fs.readFileSync(v,'utf8'),contentType:'text/javascript'}));await p.goto('file:///home/user/mapa-kolejowa/index.html');await p.waitForTimeout(1000);
+console.log(v.slice(-11),n,await p.evaluate(async()=>{const m=document.getElementById('map'),d=[];let l=await new Promise(requestAnimationFrame);for(let i=0;i<200;i++){if(i%6===0)m.dispatchEvent(new WheelEvent('wheel',{deltaY:i<100?-70:70,clientX:innerWidth/2,clientY:innerHeight/2,cancelable:true}));const t=await new Promise(requestAnimationFrame);d.push(t-l);l=t}const s=d.reduce((a,b)=>a+b);d.sort((a,b)=>a-b);return Math.round(200000/s)+' fps, 95%: '+Math.round(d[190])+' ms, max '+Math.round(d[199])}));await p.close()}
+await b.close()})()

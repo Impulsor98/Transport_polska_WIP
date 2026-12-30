@@ -1,0 +1,3 @@
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch(),p=await b.newPage({viewport:{width:1100,height:800}});p.on('pageerror',e=>console.log('ERR',e.message));await p.goto('file:///home/user/mapa-kolejowa/index.html');await p.waitForTimeout(3000);
+console.log(await p.evaluate(()=>{const s={};for(const q of self.PACKS)for(const n of q.ag)if(!q.u)s[n]=1;return Object.keys(s).filter(n=>!/^(Gmina|Powiat |KM |MZK|MKS|ZKKM|ZKG|GZK|Kombus|GTV|Komunikacja miejska|Grodziskie|Związek|Wodzisławska)/.test(n)).join(', ').slice(0,900)}));
+await p.click('#leg>summary');await p.waitForTimeout(300);await p.screenshot({path:'lg1.png'});await b.close()})()

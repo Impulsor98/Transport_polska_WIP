@@ -1,0 +1,13 @@
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const U='file:///home/user/mapa-kolejowa/index.html';
+const mk=async o=>{const p=await b.newPage(o);p.on('pageerror',e=>console.log('ERR',e.stack.slice(0,300)));await p.goto(U);await p.waitForTimeout(900);return p};
+const put=async(p,id,t)=>{await p.fill(id,t);await p.keyboard.press('Enter');await p.waitForTimeout(120)};
+await Promise.all([(async()=>{const p=await mk({viewport:{width:1280,height:860}});await p.screenshot({path:'r0.png'});
+ await put(p,'#q','Warszawa Centralna');await p.waitForTimeout(700);await p.screenshot({path:'r1.png'});
+ await p.click('[data-from]');console.log('fokus',await p.evaluate(()=>document.activeElement.id));await p.keyboard.type('Kraków Gł');await p.waitForTimeout(100);await p.screenshot({path:'r2.png'});await p.keyboard.press('Enter');await p.waitForTimeout(900);await p.screenshot({path:'r3.png'});
+ await p.click('#more');await p.keyboard.type('Zakopane');await p.keyboard.press('Enter');await p.waitForTimeout(900);await p.click('.way summary >> nth=0');await p.waitForTimeout(100);await p.screenshot({path:'r4.png'});
+ await p.click('#end');
+ const T=[['Kraków Główny','Kraków Lotnisko'],['Rząsawa','Częstochowa'],['Kudowa-Zdrój','Wrocław Główny'],['Bielawa Zachodnia','Wrocław Główny'],['Jelcz-Laskowice','Wrocław Główny'],['Sobótka','Świdnica Miasto'],['Tarnobrzeg','Stalowa Wola'],['Tarnobrzeg','Rzeszów Główny'],['Kartuzy','Gdańsk Główny'],['Spała','Łódź Fabryczna'],['Tychy Lodowisko','Katowice'],['Warszawa Zachodnia peron 9','Piaseczno'],['Warszawa Śródmieście WKD','Podkowa Leśna Główna'],['Kraków Główny','Zakopane'],['Przemyśl Główny','Jarosław'],['Czechowice-Dziedzice Przystanek','Katowice']];
+ for(const[x,y]of T){await p.click('#begin');const t=Date.now();await put(p,'#stop-0',x);await put(p,'#stop-1',y);console.log(x,'→',y,'|',(await p.evaluate(()=>[document.querySelector('#stop-0').value,document.querySelector('#stop-1').value].join(' / ')+' | '+[...document.querySelectorAll('#card h2,#card .warn,.way li button:first-child,.way .walk b')].filter(e=>!e.closest('details')).map(e=>e.textContent).join('; '))).slice(0,420));await p.click('#end')}})(),
+(async()=>{const p=await mk({viewport:{width:390,height:800},hasTouch:true,isMobile:true,colorScheme:'dark'});await p.tap('#begin');await put(p,'#stop-0','Gdynia Główna');await put(p,'#stop-1','Hel');await p.waitForTimeout(900);await p.screenshot({path:'r5.png'})})()]);
+const p=await mk({viewport:{width:1280,height:860}});await put(p,'#q','Warszawa Ochota');await p.waitForTimeout(600);await p.evaluate(()=>{});for(let i=0;i<3;i++){await p.click('#zi');await p.waitForTimeout(520)}await p.waitForTimeout(400);await p.screenshot({path:'n1.png'});
+await b.close()})()

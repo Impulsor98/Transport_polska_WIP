@@ -1,0 +1,5 @@
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();
+const go=async(dark,gray,file,b1,vp)=>{const p=await b.newPage({viewport:vp||{width:1000,height:760},colorScheme:dark?'dark':'light'});p.on('pageerror',e=>console.log('ERR',e.stack.slice(0,300)));await p.goto('file:///home/user/mapa-kolejowa/index.html');await p.waitForTimeout(1300);if(gray)await p.click('#gray');
+const put=async(id,t)=>{await p.fill(id,t);await p.keyboard.press('Enter');await p.waitForTimeout(150)};await p.click('#begin');await put('#stop-0','Warszawa Centralna');await put('#stop-1',b1[0]);for(let i=1;i<b1.length;i++){await p.click('#more');await put('#stop-'+(i+1),b1[i])}await p.waitForTimeout(900);
+console.log(b1.join(),await p.evaluate(()=>[...document.querySelectorAll('.leg')].map(e=>e.innerText.replace(/\s+/g,' ')).join('; ')));await p.screenshot({path:file})};
+await Promise.all([go(0,1,'k1.png',['Szczecinek']),go(0,0,'k2.png',['Berlin','Szczecin Główny']),go(1,1,'k3.png',['Kraków Główny','Zakopane','Wrocław Główny']),go(1,0,'k4.png',['Gdynia Główna','Hel'])]);await b.close()})()

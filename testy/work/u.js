@@ -1,0 +1,2 @@
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1280,height:860}});p.on('pageerror',e=>console.log('ERR',e.message));await p.goto('file:///home/user/mapa-kolejowa/index.html');await p.waitForTimeout(900);
+await p.fill('#q','Warszawa Ulrychów');await p.keyboard.press('Enter');await p.waitForTimeout(700);for(let i=0;i<3;i++){await p.click('#zi');await p.waitForTimeout(500)}console.log(await p.innerText('#card'));await p.screenshot({path:'u.png'});await b.close()})()

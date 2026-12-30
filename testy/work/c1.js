@@ -1,0 +1,12 @@
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const U='file:///home/user/mapa-kolejowa/index.html';
+const mk=async o=>{const p=await b.newPage(o);p.on('pageerror',e=>console.log('ERR',e.stack.slice(0,400)));const t=Date.now();await p.goto(U);await p.waitForTimeout(1500);return p};
+const put=async(p,id,t)=>{await p.fill(id,t);await p.keyboard.press('Enter');await p.waitForTimeout(150)};
+await Promise.all([(async()=>{const p=await mk({viewport:{width:1280,height:860}});await p.screenshot({path:'d0.png'});
+ await put(p,'#q','Kraków Główny');await p.waitForTimeout(800);for(let i=0;i<3;i++){await p.click('#zo');await p.waitForTimeout(450)}await p.waitForTimeout(500);await p.screenshot({path:'d1.png'});
+ await p.click('[data-rel] >> nth=3');await p.waitForTimeout(700);await p.screenshot({path:'d2.png'});await p.click('#x')})(),
+(async()=>{const p=await mk({viewport:{width:1280,height:860}});
+ const T=[['Warszawa Centralna','Kraków Główny'],['Warszawa Centralna','Zakopane'],['Szczecin Główny','Przemyśl Główny'],['Gdynia Główna','Hel'],['Warszawa Centralna','Berlin'],['Suwałki','Jelenia Góra'],['Łeba','Lębork'],['Warszawa Zachodnia peron 9','Warszawa Aleje Jerozolimskie'],['Grodzisk Mazowiecki Radońska','Warszawa Wileńska'],['Kraków Główny','Wrocław Główny'],['Białystok','Poznań Główny'],['Lublin Główny','Gdańsk Główny'],['Kłodzko Miasto','Warszawa Centralna']];
+ for(const[x,y]of T){await p.click('#begin');await put(p,'#stop-0',x);const t=Date.now();await put(p,'#stop-1',y);const ms=Date.now()-t;for(let o=0;o<2;o++){if(o){if(!await p.$('[data-opt="1"]'))break;await p.click('[data-opt="1"]')}console.log(o?'  KRÓTKA':x+' → '+y+' '+ms+'ms','|',(await p.evaluate(()=>[...document.querySelectorAll('#card h2,.opts [aria-pressed=true],.leg,.way .walk b')].map(e=>e.innerText.replace(/\s+/g,' ')).join('; '))).slice(0,520))}
+ if(y==='Berlin'){await p.waitForTimeout(800);await p.screenshot({path:'d3.png'})}if(y==='Zakopane'){await p.waitForTimeout(800);await p.screenshot({path:'d4.png'})}await p.click('#end')}})(),
+(async()=>{const p=await mk({viewport:{width:390,height:800},hasTouch:true,isMobile:true,colorScheme:'dark'});await put(p,'#q','Gdynia Główna');await p.waitForTimeout(900);await p.screenshot({path:'d5.png'});await p.click('#x');await p.tap('#begin');await put(p,'#stop-0','Gdynia Główna');await put(p,'#stop-1','Praga');await p.waitForTimeout(900);await p.screenshot({path:'d6.png'})})()]);
+await b.close()})()

@@ -1,0 +1,5 @@
+const {chromium}=require('playwright');const fs=require('fs');(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1200,height:800}});p.on('pageerror',e=>console.log('ERR',e.stack.slice(0,300)));
+await p.route('**/app.js',r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync('/home/user/mapa-kolejowa/app.js','utf8').replace('function connCard(){','window.DBG={ride,ST};function connCard(){')}));
+await p.goto('file:///home/user/mapa-kolejowa/index.html');await p.waitForTimeout(1500);
+console.log(await p.evaluate(()=>{const{ride,ST}=DBG,id=n=>ST.findIndex(s=>s[0]===n),o=[];for(const[A,B]of[['Warszawa Centralna','Gdańsk Główny'],['Kraków Główny','Gdynia Główna'],['Warszawa Centralna','Wrocław Główny']])for(const bd of[15,5])for(const pen of[0,.12,.25,.35,.5,.7,.9,1.2,2]){const t=performance.now(),q=ride(id(A),id(B),{pen,board:bd});let m=0,x=0;for(const s of q)if(s.r){m+=s.r.arr[s.j]-s.r.dep[s.i];if(s.r.ex)x+=s.r.S.km[s.j]-s.r.S.km[s.i]}else m+=2;o.push([B,bd,pen,m+' min',Math.round(x)+' km IC',q.length,Math.round(performance.now()-t)+'ms'].join(' '))}return o.join('\n')}));
+await b.close()})()

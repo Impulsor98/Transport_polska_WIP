@@ -1,0 +1,3 @@
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1000,height:760}});p.on('pageerror',e=>console.log('ERR',e.stack.slice(0,300)));await p.goto('file:///home/user/mapa-kolejowa/index.html');await p.waitForTimeout(1400);
+await p.fill('#q','Warszawa Centralna');await p.keyboard.press('Enter');await p.waitForTimeout(600);await p.click('#zf');await p.waitForTimeout(800);await p.click('#gray');await p.waitForTimeout(400);await p.screenshot({path:'dk1.png'});await p.click('#mode');await p.click('#gray');await p.waitForTimeout(500);await p.screenshot({path:'dk2.png'});
+await p.click('#x');await p.waitForTimeout(400);await p.screenshot({path:'dk3.png'});await b.close()})()

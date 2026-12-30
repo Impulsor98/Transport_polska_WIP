@@ -1,0 +1,2 @@
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();
+await Promise.all([['k1','Wieżyca'],['k2','Szklarska Poręba Dolna'],['k3','Zarszyn'],['k4','Pasieki']].map(async([n,q])=>{const p=await b.newPage({viewport:{width:900,height:640}});p.on('pageerror',e=>console.log('ERR',e.message));await p.goto('file:///home/user/mapa-kolejowa/index.html');await p.waitForTimeout(1000);await p.fill('#q',q);await p.keyboard.press('Enter');await p.waitForTimeout(1300);await p.click('#x');await p.screenshot({path:n+'.png'})}));await b.close()})()
