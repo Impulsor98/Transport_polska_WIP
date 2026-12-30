@@ -197,12 +197,14 @@ const tramE=CT.map(()=>({box:[1e9,1e9,-1e9,-1e9],l:[]})),anyTram=e=>{for(const l
 for(const[key,e]of edge){const i=Math.floor(key/1e5);if(!isTram(i))continue;const q=tramE[ST[i][4]],t=new Track(key);q.l.push(t);grow(q.box,t.box)}
 const inView=(b,mx=0,my=0)=>!(X(b[2])<-30-mx||X(b[0])>W+30+mx||Y(b[3])<-30-my||Y(b[1])>H+30+my);
 // Autobusy: najcieńsze i półprzezroczyste. Wszystkie ulice jedną ścieżką, żeby na skrzyżowaniach nie ciemniały.
-function drawBuses(mx,my,al,line){
-  for(const q of PK){
-    if(!q.geo||line!=null&&LN[line][7]!==q.i||!inView(q.box,mx,my))continue;const A=line!=null?1:packA(q)*al*(.42+.43*busN()),F=line==null&&q.far&&k<110?farA()*al*.42:0,far=F>A;if(A<=0&&!far)continue;const d=new Path2D(),e2=far?new Path2D():d,tol=fine();c.lineCap=c.lineJoin='round';
+let sketch=0; // w ruchu: kreska na 1 piksel ekranu, wielokrotnie tańsza od grubszej; krycie wyrównuje grubość
+function drawBuses(mx,my,al,line,only=PK){
+  const sk=line==null?sketch:0,wd=x=>sk?.99/sk:x,op=(a,x)=>sk?Math.min(1,a*Math.min(1.7,Math.max(1,x*sk))):a;
+  for(const q of only){
+    if(!q.geo||line!=null&&LN[line][7]!==q.i||!inView(q.box,mx,my))continue;const A=line!=null?1:packA(q)*al*(.42+.43*busN()),F=line==null&&q.far&&k<110?farA()*al*.42:0,far=F>A;if(A<=0&&!far)continue;const d=new Path2D(),e2=far?new Path2D():d,tol=fine()*(sk?2:1);const thin=sk||line==null&&busW()<1.6;c.lineCap=thin?'butt':'round';c.lineJoin=thin?'bevel':'round';
     for(const e of q.l){if(!inView(e.box,mx,my)||line!=null&&!edge.get(e.key).includes(line))continue;if(!e.far&&A<=0)continue;const p=e.p,g=e.far?e2:d;g.moveTo(X(p[0][0]),Y(p[0][1]));for(let i=1;i<p.length;i++)if(p[i][2]*k>=tol)g.lineTo(X(p[i][0]),Y(p[i][1]))}
-    if(far){c.globalAlpha=F;c.strokeStyle=gray?theme.gray:tramCol(q.col);c.lineWidth=Math.max(1.2,busW());c.stroke(e2);if(A<=0){c.globalAlpha=1;continue}}
-    c.globalAlpha=A;c.strokeStyle=gray&&line==null?theme.gray:tramCol(q.col);c.lineWidth=line!=null?Math.max(2.6,busW()*1.9):busW();c.stroke(d);c.globalAlpha=1;
+    if(far){const x=Math.max(1.2,busW());c.globalAlpha=op(F,x);c.strokeStyle=gray?theme.gray:tramCol(q.col);c.lineWidth=wd(x);c.stroke(e2);if(A<=0){c.globalAlpha=1;continue}}
+    c.globalAlpha=op(A,busW());c.strokeStyle=gray&&line==null?theme.gray:tramCol(q.col);c.lineWidth=line!=null?Math.max(2.6,busW()*1.9):wd(busW());c.stroke(d);c.globalAlpha=1;
   }
 }
 function drawTrams(mx,my,al,line){
@@ -223,19 +225,35 @@ function drawLines(list,w,faint){
   }
   c.globalAlpha=al;c.lineCap=c.lineJoin='round';c.lineWidth=w;for(const[col,q]of byCol){c.strokeStyle=col;c.stroke(q)}
 }
+// Lasy, wody i granice leżą na osobnej warstwie pod siecią linii: gdy dochodzi paczka autobusów, tła nie trzeba malować od nowa.
+const REST=130;let mvT=-1e9,restT=0; // chwila ostatniego ruchu; między ząbkami kółka myszy nie rysujemy dokładnie
+const calmNow=()=>!busy()&&performance.now()-mvT>=REST;
+const tlo=$('tlo'),bc=tlo.getContext('2d');let bl=null,blNew=false;
+function warp(q){const f=q?k/q.k:0,ox=q?tx-q.tx*f:0,oy=q?ty-q.ty*f:0;return{f,ox,oy,covers:!!q&&(q.whole||ox-q.mx*f<=0&&oy-q.my*f<=0&&ox+(W+q.mx)*f>=W&&oy+(H+q.my)*f>=H)}}
+const allIn=(mx,my)=>X(EXT[0])>-mx&&X(EXT[2])<W+mx&&Y(EXT[1])>-my&&Y(EXT[3])<H+my;
+function layer(el,ctx,nm,s){const mx=Math.round(W*nm),my=Math.round(H*nm),gw=Math.ceil((W+2*mx)*s),gh=Math.ceil((H+2*my)*s);if(el.width!==gw||el.height!==gh){el.width=gw;el.height=gh}
+  el.style.cssText=`left:${-mx}px;top:${-my}px;width:${W+2*mx}px;height:${H+2*my}px;transform-origin:${mx}px ${my}px`;ctx.setTransform(s,0,0,s,mx*s,my*s);ctx.clearRect(-mx,-my,W+2*mx,H+2*my);return[mx,my]}
+function drawBack(netDone){
+  const nk=[dpr,W,H,show.z,show.w,show.g,show.lt].join(),same=bl&&bl.nk===nk&&bl.th===theme,moving=!calmNow(),q=warp(bl),exact=same&&!blNew&&q.f===1&&!q.ox&&!q.oy&&!bl.rough;
+  // w ruchu tło może być dłużej rozciągnięte niż linie; nigdy w tej samej klatce co sieć, jeśli da się poczekać
+  let need=!exact&&(!same||!moving||q.f>2.2||q.f<.5||!q.covers);if(need&&netDone&&same&&q.covers&&q.f<3&&q.f>.35){need=false;ask()}
+  if(need){const out=bl&&k<bl.k*.999,s=moving?Math.min(dpr,.7):dpr,[mx,my]=layer(tlo,bc,moving&&out?.35:.2,s);
+    drawForest(bc,mx,my,s,moving);drawWater(bc,mx,my,s,moving);drawGranice(bc,mx,my,s);bl={k,tx,ty,nk,mx,my,th:theme,rough:moving||s<dpr,whole:allIn(mx,my)};blNew=false;q.f=1;q.ox=q.oy=0}
+  tlo.style.transform=`translate(${q.ox}px,${q.oy}px) scale(${q.f})`;
+}
 // Sieć linii leży na własnej warstwie, większej od ekranu. W ruchu przeglądarka tylko ją przesuwa i skaluje, a rysujemy ją na nowo,
 // gdy zabraknie zapasu z boku, zmieni się wyraźnie skala albo mapa stanie.
-const rails=$('rails'),rc=rails.getContext('2d'),NM=.2;let nl=null,wasK=0;
+const rails=$('rails'),rc=rails.getContext('2d'),NM=.2;let nl=null,wasK=0;const nlNew=[];
+// świeżo wczytane paczki dorysowujemy pod liniami, które już są na warstwie
+function addBuses(){
+  const K=[k,tx,ty,c,sketch],l=nlNew.splice(0),{mx,my}=nl;k=nl.k;tx=nl.tx;ty=nl.ty;c=rc;sketch=nl.sk;rc.globalCompositeOperation='destination-over';drawBuses(mx,my,1,null,l);rc.globalCompositeOperation='source-over';[k,tx,ty,c,sketch]=K;
+}
 function drawNet(faded,focus){
-  const outw=busy()&&k<wasK*.9995,nm=outw?.36:NM;wasK=k;let mx=nl?nl.mx:0,my=nl?nl.my:0;const FA=inMode()?.5:.22,nk=[faded,inMode()?sel.type+(sel.type==='mine'?MINE.ver:''):'',reaching()?REACH.key:'',focus,gray,dpr,W,H,...Object.values(show)].join(),moving=busy();
-  let f=nl?k/nl.k:0,ox=nl?tx-nl.tx*f:0,oy=nl?ty-nl.ty*f:0;
-  const same=nl&&nl.nk===nk&&nl.th===theme,exact=same&&f===1&&!ox&&!oy&&!nl.rough;
-  const covers=ox-mx*f<=0&&oy-my*f<=0&&ox+(W+mx)*f>=W&&oy+(H+my)*f>=H;
-  if(!exact&&(!same||!moving||f>1.7||f<.6||!covers&&!nl.whole)){
-    mx=Math.round(W*nm);my=Math.round(H*nm);const s=moving?Math.min(dpr,outw?1:1.25):dpr,gw=Math.ceil((W+2*mx)*s),gh=Math.ceil((H+2*my)*s);
-    if(rails.width!==gw||rails.height!==gh){rails.width=gw;rails.height=gh}
-    rails.style.cssText=`left:${-mx}px;top:${-my}px;width:${W+2*mx}px;height:${H+2*my}px;transform-origin:${mx}px ${my}px`;
-    rc.setTransform(s,0,0,s,mx*s,my*s);rc.clearRect(-mx,-my,W+2*mx,H+2*my);drawForest(rc,mx,my,s);drawWater(rc,mx,my,s);drawGranice(rc,mx,my,s);
+  const outw=busy()&&k<wasK*.9995,nm=outw?.36:NM;wasK=k;const FA=inMode()?.5:.22,nk=[faded,inMode()?sel.type+(sel.type==='mine'?MINE.ver:''):'',reaching()?REACH.key:'',focus,gray,dpr,W,H,...Object.values(show)].join(),moving=!calmNow();
+  const q0=warp(nl);let{f,ox,oy}=q0;
+  const same=nl&&nl.nk===nk&&nl.th===theme,exact=same&&f===1&&!ox&&!oy&&!nl.rough;let done=false;
+  if(!exact&&(!same||!moving||f>1.9||f<.55||!q0.covers)){
+    done=true;nlNew.length=0;const s=moving?Math.min(dpr,outw?1:1.25):dpr,[mx,my]=layer(rails,rc,nm,s);sketch=moving&&focus<0?s:0;
     const main=c,w=lineW(),l=netSegs(mx,my,w),al=q=>faded?FA:focus>=0&&q.line!==focus?.16:1;c=rc;
     const tl=focus>=0&&LN[focus][4]==='t';if(!inMode())drawTrams(mx,my,faded?.3:focus>=0?.25:1);
     if(tl){drawLines(l,w,.16);drawTrams(mx,my,1,focus)}
@@ -243,9 +261,9 @@ function drawNet(faded,focus){
     else drawLines(l,inMode()?w*.8:w,faded?FA:0);
     if(!inMode())for(const[q,p]of l)if(q.st==='r'){c.globalAlpha=al(q);drawStars(q,w,p)}
     c.globalAlpha=1;if(reaching())drawReach(mx,my,w);if(inMode()&&sel.type==='mine'){drawMine(mx,my,w);if(MINE.woj>=0)drawWoj(mx,my)}c=main;
-    nl={k,tx,ty,nk,mx,my,th:theme,rough:s<dpr,whole:X(EXT[0])>-mx&&X(EXT[2])<W+mx&&Y(EXT[1])>-my&&Y(EXT[3])<H+my};f=1;ox=oy=0;
-  }
-  rails.style.transform=`translate(${ox}px,${oy}px) scale(${f})`;
+    nl={k,tx,ty,nk,mx,my,th:theme,sk:sketch,rough:s<dpr||!!sketch,whole:allIn(mx,my)};sketch=0;f=1;ox=oy=0;
+  }else if(nlNew.length){if(faded||focus>=0||inMode()){nl=null;ask()}else addBuses()}
+  rails.style.transform=`translate(${ox}px,${oy}px) scale(${f})`;return done;
 }
 const WQ=60,WT=[[-360,-240],[-360,-180],[-360,-120],[-360,-60],[-360,0],[-360,60],[-360,120],[-300,-300],[-300,-240],[-300,-180],[-300,-120],[-300,-60],[-300,0],[-300,60],[-300,120],[-240,-300],[-240,-240],[-240,-180],[-240,-120],[-240,-60],[-240,0],[-240,60],[-240,120],[-240,180],[-180,-360],[-180,-300],[-180,-240],[-180,-180],[-180,-120],[-180,-60],[-180,0],[-180,60],[-180,120],[-180,180],[-120,-360],[-120,-300],[-120,-240],[-120,-180],[-120,-120],[-120,-60],[-120,0],[-120,60],[-120,120],[-120,180],[-60,-360],[-60,-300],[-60,-240],[-60,-180],[-60,-120],[-60,-60],[-60,0],[-60,60],[-60,120],[-60,180],[-60,240],[0,-300],[0,-240],[0,-180],[0,-120],[0,-60],[0,0],[0,60],[0,120],[0,180],[0,240],[0,300],[60,-300],[60,-240],[60,-180],[60,-120],[60,-60],[60,0],[60,60],[60,120],[60,180],[60,240],[60,300],[120,-300],[120,-240],[120,-180],[120,-120],[120,-60],[120,0],[120,60],[120,120],[120,180],[120,240],[180,-300],[180,-240],[180,-180],[180,-120],[180,-60],[180,0],[180,60],[180,120],[180,180],[180,240],[180,300],[240,-300],[240,-240],[240,-180],[240,-120],[240,-60],[240,0],[240,60],[240,120],[240,180],[240,240],[240,300],[300,-180],[300,-120],[300,-60],[300,0],[300,60],[300,120],[300,180]],WM=new Map(),WASK=new Set(),WK=14;let W0=null;
 // punkty zapisane jako przesunięcia; ścieżki w kilometrach, więc przy zmianie przybliżenia nie trzeba ich liczyć od nowa
@@ -254,11 +272,11 @@ function wodaPath(q,a,l,skip){
     for(let i=0;i<n;i+=2){x+=p[i];y+=p[i+1];const X=x/q,Y=y/q;if(i&&skip&&i<n-2&&Math.abs(X-u)+Math.abs(Y-v)<skip)continue;if(i)d.lineTo(X,Y);else d.moveTo(X,Y);u=X;v=Y}if(ring)d.closePath()};
   for(const p of a)run(p,f,true);return{f,l:l.map(z=>{const d=new Path2D();for(const p of z)run(p,d,false);return d})}
 }
-self.onWoda=(n,[q,a,l])=>{if(n<0){let m=null;W0={far:wodaPath(q,a.filter(p=>p.length>16),l.slice(0,2),.45),get mid(){if(!m){m=wodaPath(q,a,l,0);a=l=null}return m}};idle(()=>idle(()=>W0.mid))}else{WM.set(n,wodaPath(q,a,l,0));if(WM.size>48){const x=(W/2-tx)/k-WQ/2,y=(H/2-ty)/k-WQ/2,d=i=>Math.hypot(WT[i][0]-x,WT[i][1]-y);const o=[...WM.keys()].sort((i,j)=>d(j)-d(i))[0];WM.delete(o);WASK.delete(o)}}nl=null;ask()};
+self.onWoda=(n,[q,a,l])=>{if(n<0){let m=null;W0={far:wodaPath(q,a.filter(p=>p.length>16),l.slice(0,2),.45),get mid(){if(!m){m=wodaPath(q,a,l,0);a=l=null}return m}};idle(()=>idle(()=>W0.mid))}else{WM.set(n,wodaPath(q,a,l,0));if(WM.size>48){const x=(W/2-tx)/k-WQ/2,y=(H/2-ty)/k-WQ/2,d=i=>Math.hypot(WT[i][0]-x,WT[i][1]-y);const o=[...WM.keys()].sort((i,j)=>d(j)-d(i))[0];WM.delete(o);WASK.delete(o)}}blNew=true;ask()};
 const WMIN=[0,1.6,5,26],wW=r=>[Math.min(5,1+.3*Math.sqrt(k)),Math.min(4,.45+.26*Math.sqrt(k)),Math.min(3,.3+.2*Math.sqrt(k)),Math.min(2.2,.2+.14*Math.sqrt(k))][r];
 const LT=[[-360,-240],[-360,-180],[-360,-120],[-360,-60],[-360,0],[-360,60],[-360,120],[-300,-300],[-300,-240],[-300,-180],[-300,-120],[-300,-60],[-300,0],[-300,60],[-300,120],[-240,-300],[-240,-240],[-240,-180],[-240,-120],[-240,-60],[-240,0],[-240,60],[-240,120],[-240,180],[-180,-360],[-180,-300],[-180,-240],[-180,-180],[-180,-120],[-180,-60],[-180,0],[-180,60],[-180,120],[-180,180],[-120,-360],[-120,-300],[-120,-240],[-120,-180],[-120,-120],[-120,-60],[-120,0],[-120,60],[-120,120],[-120,180],[-60,-360],[-60,-300],[-60,-240],[-60,-180],[-60,-120],[-60,-60],[-60,0],[-60,60],[-60,120],[-60,180],[-60,240],[0,-300],[0,-240],[0,-180],[0,-120],[0,-60],[0,0],[0,60],[0,120],[0,180],[0,240],[0,300],[60,-300],[60,-240],[60,-180],[60,-120],[60,-60],[60,0],[60,60],[60,120],[60,180],[60,240],[60,300],[120,-300],[120,-240],[120,-180],[120,-120],[120,-60],[120,0],[120,60],[120,120],[120,180],[120,240],[180,-300],[180,-240],[180,-180],[180,-120],[180,-60],[180,0],[180,60],[180,120],[180,180],[180,240],[180,300],[240,-300],[240,-240],[240,-180],[240,-120],[240,-60],[240,0],[240,60],[240,120],[240,180],[240,240],[240,300],[300,-180],[300,-120],[300,-60],[300,0],[300,60],[300,120],[300,180]],LM=new Map(),LASK=new Set(),LK=16;let L0=null,NL=null;
-self.onLas=(n,D)=>{const q=D[0];if(n<0)L0={c:D[1].map(([x,y,a])=>{let m=null,f=null;return{x,y,get far(){return f||(f=wodaPath(q,a.filter(p=>p.length>24),[],.8).f)},get mid(){return m||(m=wodaPath(q,a,[],0).f)}}}),p:wodaPath(q,D[2],[],0).f,n:wodaPath(q,D[3],[],0).f};
-  else{LM.set(n,{f:wodaPath(q,D[1],[],0).f,p:wodaPath(200,D[2],[],0).f});if(LM.size>30){const x=(W/2-tx)/k-WQ/2,y=(H/2-ty)/k-WQ/2,d=i=>Math.hypot(LT[i][0]-x,LT[i][1]-y),o=[...LM.keys()].sort((i,j)=>d(j)-d(i))[0];LM.delete(o);LASK.delete(o)}}nl=null;ask()};
+self.onLas=(n,D)=>{const q=D[0];if(n<0)L0={c:D[1].map(([x,y,a])=>{let m=null,f=null,z=null;return{x,y,get far(){return f||(f=wodaPath(q,a.filter(p=>p.length>24),[],.8).f)},get mid(){return m||(m=wodaPath(q,a,[],0).f)},get szkic(){return z||(z=wodaPath(q,a,[],.3).f)}}}),p:wodaPath(q,D[2],[],0).f,n:wodaPath(q,D[3],[],0).f};
+  else{let a=D[1],m=null,z=null;const o={f:wodaPath(q,a,[],0).f,p:wodaPath(200,D[2],[],0).f,get mid(){return m||(m=wodaPath(q,a,[],.09).f)},get szkic(){return z||(z=wodaPath(q,a,[],.18).f)}};LM.set(n,o);idle(()=>{o.mid;idle(()=>{o.szkic;a=null})});if(LM.size>30){const x=(W/2-tx)/k-WQ/2,y=(H/2-ty)/k-WQ/2,d=i=>Math.hypot(LT[i][0]-x,LT[i][1]-y),o=[...LM.keys()].sort((i,j)=>d(j)-d(i))[0];LM.delete(o);LASK.delete(o)}}blNew=true;ask()};
 self.onNazwyLas=J=>{NL=J;nwP=null;ask()};
 // granice województw: tylko odcinki wspólne dla dwóch województw, pocięte na kawałki, żeby po zbliżeniu rysować same widoczne
 let GR=null;const LOT=[];
@@ -267,7 +285,7 @@ function granice(){
   const id=(a,b)=>a[2]<b[2]?a[2]+'_'+b[2]:b[2]+'_'+a[2],o=[];for(const p of R)for(let i=1;i<p.length;i++){const q=id(p[i-1],p[i]);n.set(q,(n.get(q)||0)+1)}
   for(const p of R){let l=null;const end=()=>{if(l&&l.length>1){const f=new Path2D(),b=[1e9,1e9,-1e9,-1e9];l.forEach(([x,y],i)=>{x/=100;y/=100;i?f.lineTo(x,y):f.moveTo(x,y);b[0]=Math.min(b[0],x);b[1]=Math.min(b[1],y);b[2]=Math.max(b[2],x);b[3]=Math.max(b[3],y)});o.push([f,b])}l=null};
     for(let i=1;i<p.length;i++){const q=id(p[i-1],p[i]);if(n.get(q)!==2||p[i][2]===p[i-1][2]){if(p[i][2]!==p[i-1][2])end();continue}n.set(q,0);if(!l)l=[p[i-1]];l.push(p[i]);if(l.length>40){end()}}end()}
-  GR=o;nl=null;nwP=null;ask();
+  GR=o;blNew=true;nwP=null;ask();
 }
 function drawGranice(c,mx,my,s){
   const x0=(-mx-tx)/k,y0=(-my-ty)/k,x1=(W+mx-tx)/k,y1=(H+my-ty)/k,on=b=>b[2]>=x0&&b[0]<=x1&&b[3]>=y0&&b[1]<=y1;
@@ -295,27 +313,27 @@ const lotPacks=i=>{const q=LOT[i],a=(Math.floor(q.u/4)+100)*200+Math.floor(q.v/4
 function lotCard(q){
   const L=LOT[q.id],miss=lotPacks(q.id);if(miss.length&&!q.asked){q.asked=true;packLoad(miss,true).then(()=>{if(sel===q)again()})}
   const wait=miss.some(p=>!p.bad),{l,far}=lotStops(q.id),going=route.stops.some(v=>v!=null),m=l[0]&&l[0][0];let h=`<h2>${esc(lotName(L))}</h2><p>Lotnisko pasażerskie, kod ${L.c}</p>`;
-  if(m!=null&&!(wait&&far))h+=`<div class="act">${going?`<button class="main" data-add="${m}">Dodaj do trasy</button><button data-back="1">Wróć do trasy</button>`:`<button class="main" data-to="${m}">Trasa na lotnisko</button><button data-from="${m}">Trasa z lotniska</button>`}</div>`;
+  if(m!=null&&!(wait&&far))h+=`<div class="act">${going?`<button class="main" data-add="${m}">Dodaj do trasy</button>`:`<button class="main" data-to="${m}">Trasa na lotnisko</button><button data-from="${m}">Trasa z lotniska</button>`}</div>`;
   if(wait)return h+'<p role="status">Wczytuję przystanki…</p>';if(!l.length)return h;
   const ic=d=>`<svg viewBox="-7 -7 14 14" aria-hidden="true"><path fill-rule="evenodd" d="${d}"/></svg>`;
   return h+(far?`<p>Przy terminalu nie znam żadnego przystanku. Najbliższa stacja, ${kmText(l[0][1]*1.2)} km stąd:</p>`:'<h3 class="pkh" id="pkh">Przystanki:</h3>')+`<ul class="pk"${far?'':' aria-labelledby="pkh"'}>${l.map(([v])=>{const f=isFx(v)&&!HUB.has(v),t=isFx(v)?f?'FlixBus':'autobusy dalekobieżne':isTram(v)?stopWord(v):'kolej';
     return`<li><button data-st="${v}"><i${f?' class="fx"':''}>${f?ic(COACHD):isFx(v)||isBus(v)?ic(BUSD):TRI}</i><span>${esc(ST[v][0])}<small>${t}</small></span><b aria-hidden="true">›</b></button></li>`}).join('')}</ul>`;
 }
 function openLot(i){open({type:'port',id:i});const q=LOT[i];if(k<30||Math.abs(X(q.x)-W/2)>W/2||Math.abs(Y(q.y)-H/2)>H/2)fly(Math.max(k,40),q.x,q.y)}
-self.onSzczegoly=()=>{if(LOT.length||!self.LOTN)return;for(const[n,c,x,y,u,v,...d]of self.LOTN)LOT.push({n,c,x,y,u,v,d,key:fold(n+' '+c)});nl=null;nwP=null;ask()};
-function drawForest(c,mx,my,s){
+self.onSzczegoly=()=>{if(LOT.length||!self.LOTN)return;for(const[n,c,x,y,u,v,...d]of self.LOTN)LOT.push({n,c,x,y,u,v,d,key:fold(n+' '+c)});blNew=true;nwP=null;ask()};
+function drawForest(c,mx,my,s,mov){
   if(!show.z||!L0)return;c.save();c.setTransform(s*k,0,0,s*k,(mx+tx)*s,(my+ty)*s);
-  const x0=(-mx-tx)/k,y0=(-my-ty)/k,x1=(W+mx-tx)/k,y1=(H+my-ty)/k,out=(a,b,q)=>a+q<x0||a>x1||b+q<y0||b>y1,rough=()=>{c.fillStyle=theme.las;for(const o of L0.c)if(!out(o.x,o.y,2*WQ))c.fill(k<3?o.far:o.mid);if(k>=LK){c.fillStyle=theme.park;c.fill(L0.p)}};
+  const x0=(-mx-tx)/k,y0=(-my-ty)/k,x1=(W+mx-tx)/k,y1=(H+my-ty)/k,out=(a,b,q)=>a+q<x0||a>x1||b+q<y0||b>y1,rough=()=>{c.fillStyle=theme.las;for(const o of L0.c)if(!out(o.x,o.y,2*WQ))c.fill(k<3?o.far:mov&&k<11?o.szkic:o.mid);if(k>=LK){c.fillStyle=theme.park;c.fill(L0.p)}};
   if(k<LK)rough();else{const on=[];let miss=false;for(let i=0;i<LT.length;i++){const[a,b]=LT[i];if(out(a,b,WQ))continue;const o=LM.get(i);if(o)on.push([a,b,o]);else miss=true}
     if(miss){c.save();c.beginPath();c.rect(x0,y0,x1-x0,y1-y0);for(const[a,b]of on)c.rect(a,b,WQ,WQ);c.clip('evenodd');rough();c.restore()}
-    c.fillStyle=theme.las;for(const q of on)c.fill(q[2].f);c.fillStyle=theme.park;for(const q of on)c.fill(q[2].p)}
+    c.fillStyle=theme.las;for(const q of on)c.fill(mov&&k<34?q[2].szkic:k<(mov?110:34)?q[2].mid:q[2].f);c.fillStyle=theme.park;for(const q of on)c.fill(q[2].p)}
   if(k>=2.5){c.strokeStyle=theme.np;c.lineWidth=(k<12?1:1.6)/k;c.lineJoin='round';c.stroke(L0.n)}c.restore();
 }
 function askForest(){
   if(!show.z||!L0||k<LK*.75)return;const m=k<30?0:.3,x0=(-W*m-tx)/k,y0=(-H*m-ty)/k,x1=(W*(1+m)-tx)/k,y1=(H*(1+m)-ty)/k;
   for(let i=0;i<LT.length;i++){const[a,b]=LT[i];if(a+WQ<x0||a>x1||b+WQ<y0||b>y1||LASK.has(i))continue;LASK.add(i);const u=`las/${i}.js`;script(u).then(()=>loads.delete(u),()=>setTimeout(()=>LASK.delete(i),15000))}
 }
-function drawWater(c,mx,my,s){
+function drawWater(c,mx,my,s,mov){
   if(!show.w||!W0)return;const put=o=>{c.fill(o.f);o.l.forEach((d,r)=>{if(k>=WMIN[r]){c.lineWidth=wW(r)/k;c.stroke(d)}})};
   c.save();c.setTransform(s*k,0,0,s*k,(mx+tx)*s,(my+ty)*s);c.fillStyle=c.strokeStyle=theme.water;c.lineCap=c.lineJoin='round';
   if(k<WK){put(k<3?W0.far:W0.mid);c.restore();return}
@@ -408,7 +426,7 @@ const busy=()=>rolling||flying||gliding||ptr.size>0;
 function draw(){
   c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);c.globalAlpha=1;
   const w=lineW(),focus=sel&&sel.type==='line'?sel.id:-1,R=sel&&sel.hl||null;
-  drawGlow();drawNet(!!R||reaching()||inMode(),focus);c.globalAlpha=1;
+  if(busy())mvT=performance.now();drawGlow();drawBack(drawNet(!!R||reaching()||inMode(),focus));c.globalAlpha=1;
   const lotMv=drawLot(still?1:Math.min(60,performance.now()-lastT)/220);
   // stacje i podpisy: o widoczności decyduje tylko przybliżenie, więc przy przesuwaniu nic nie znika
   if(R)drawRoute(R,w);const live=inMode()&&sel.type==='live';if(live&&LIVE.hl)drawRoute(LIVE.hl,w);
@@ -447,7 +465,7 @@ function draw(){
     labels.push([i,[lx,ly-h/2,lx+tw,ly+h/2]]);
   }
   if(!R&&!inMode()&&!reaching()&&waterNames(pts,stepA,now))moving=true;
-  early();askWater();askForest();c.globalAlpha=1;drawn=pts;drawnSegs=null;if(moving)ask();else if(!busy()){prepare();lookAround()}
+  early();askWater();askForest();c.globalAlpha=1;drawn=pts;drawnSegs=null;if(moving)ask();else if(calmNow()){prepare();lookAround()}else if(!busy()&&!restT)restT=setTimeout(()=>{restT=0;ask()},REST+5)
 }
 // --- stały plan podpisów
 // Każda stacja dostaje jedną stronę podpisu i jedno przybliżenie, od którego podpis już zostaje.
@@ -485,7 +503,7 @@ function setLate(from,to){
 }
 setLate(0,PN);
 let whole=null;
-function planLabels(only,first){
+function planLabels(only,first){layAll();
   const lead=new Set(first),order=[...lead];first=[...order];const lv=[...LV.keys()].filter(i=>ST[i][0]).sort((a,b)=>showAt(a)-showAt(b));
   if(only)order.push(...[...only].filter(i=>ST[i][0]).sort((a,b)=>a-b));else{let u=0;for(let i=0;i<PN;i++)if(!isTram(i)&&!LV.has(i)){while(u<lv.length&&i>=48&&showAt(lv[u])<showAt(i))order.push(lv[u++]);order.push(i)}order.push(...lv.slice(u));for(let i=0;i<PN;i++)if(isTram(i))order.push(i);for(let i=PN;i<ST.length;i++)if(!TOWN.has(i))order.push(i)}
   // at = od jakiego przybliżenia podpis, dot = od jakiego kropka, -1 = nie ma w planie
@@ -575,8 +593,9 @@ const kmText=d=>d<10?d.toFixed(1).replace('.',','):String(Math.round(d));
 const FXB='<span class="fxb">FlixBus</span>';
 const favShut=()=>{$('fav').open=false}; // lista ulubionych zwija się, gdy wchodzimy gdzie indziej
 function open(q){
-  if(q)favShut();
+  layAll();  if(q)favShut();
   if(q&&q.type==='station'&&mateOf.has(q.id))q.id=miejsce(q.id);if(q&&q.type==='station'&&packsAt(q.id).length)packLoad(packsAt(q.id),true).then(()=>{if(sel===q)again()});
+  if(sel&&sel.type==='route'&&q&&q.type!=='route')route.view={y:$('card').scrollTop,cam:[k,(W/2-tx)/k,(H/2-ty)/k]}; // żeby strzałka oddała trasę tak, jak była
   sel=q;const el=$('card');side();if(!q){el.hidden=true;ask();return}
   let h='<button id="x" aria-label="Zamknij">×</button>';
   if(q.type==='route'){h=routeCard();q.hl=route.result}
@@ -587,7 +606,7 @@ function open(q){
     const f=ST[q.id][3],by=new Map();for(const s of stSegs[q.id]){if(LN[s.line][4]==='z')continue;if(!by.has(s.line))by.set(s.line,[]);by.get(s.line).push(s)}
     const kind=f&1024?(f&32?`Zagraniczny przystanek ${FXB}, położenie poglądowe`:isDw(q.id)?'Dworzec autobusowy':HUB.has(q.id)?`Przystanek ${FXB} i innych autobusów`:ST[q.id][6]?`Sezonowy przystanek ${FXB}`:`Przystanek ${FXB}`):f&128?'Przystanek '+(f&256?'autobusowy':stopWord(q.id)==='tramwaj'?'tramwajowy':'tramwajowy i autobusowy')+(f&512&&CT[ST[q.id][4]][0]==='Warszawa'?', 2. strefa biletowa':'')+', '+(f&256&&!ST[q.id][4]?'ZTM ':'')+esc(CT[ST[q.id][4]][0]):f&64?'Stacja metra':f&32?'Zagraniczna stacja końcowa, położenie poglądowe':f&2?'Przejście graniczne':f&8?'Stacja w budowie':f&1?'Stacja z czynnym peronem'+(f&16?', postój na żądanie':''):'Stacja bez pociągów pasażerskich';
     const going=route.stops.some(v=>v!=null);if(q.up)h=`<div class="top"><button class="back" data-up="1" aria-label="Wróć: ${esc(q.up.name)}">←</button><span>${esc(q.up.name)}</span></div>`+h;
-    h+=`<h2>${esc(ST[q.id][0])}</h2><p>${kind}${f&4?'. Położenie przybliżone':''}</p><div class="act">${going?`<button class="main" data-add="${q.id}">Dodaj do trasy</button><button data-back="1">Wróć do trasy</button>`:`<button class="main" data-from="${q.id}">Trasa stąd</button><button data-to="${q.id}">Trasa tutaj</button>`}${T&&!(f&32)&&T.at[q.id]&&T.at[q.id].length?`<button data-reach="${q.id}">Dokąd dojadę <span class="new">nowe</span></button>`:''}</div>`;
+    h+=`<h2>${esc(ST[q.id][0])}</h2><p>${kind}${f&4?'. Położenie przybliżone':''}</p><div class="act">${going?`<button class="main" data-add="${q.id}">Dodaj do trasy</button>`:`<button class="main" data-from="${q.id}">Trasa stąd</button><button data-to="${q.id}">Trasa tutaj</button>`}${T&&!(f&32)&&T.at[q.id]&&T.at[q.id].length?`<button data-reach="${q.id}">Dokąd dojadę <span class="new">nowe</span></button>`:''}</div>`;
     const by1=near[q.id].filter(([i])=>!(f&128&&isTram(i))&&!mateOf.has(i)).sort((p,r)=>p[1]-r[1]).filter(([i],n,l)=>!isTram(i)||l.findIndex(([j])=>isTram(j)&&ST[j][0]===ST[i][0])===n),by2=[...by1.filter(([i])=>!isTram(i)),...by1.filter(([i])=>isTram(i)).slice(0,4)];
     const nb=by2.length?`<h3>Tuż obok</h3><div class="act nb">${by2.map(([i])=>`<button data-st="${i}">${esc(ST[i][0])}${isTram(i)||isFx(i)?`${isFx(i)?HUB.has(i)?'':' '+FXB:` <small>${stopWord(i)}</small>`}`:''}</button>`).join('')}</div>`:'',rl=relList(q,nb);
     h+=rl.includes(nb)?rl:rl+nb;
@@ -601,6 +620,7 @@ function open(q){
     else for(const s of ss)h+=`<li><button data-seg="${segs.indexOf(s)}">${between(s)}</button><p>${status(s)}</p></li>`;
     h+='</ul>';
   }
+  if(!q.up&&['station','port','line','track'].includes(q.type)&&route.stops.some(v=>v!=null))h='<div class="top"><button class="back" data-back="1" aria-label="Wróć do trasy">←</button><span>Wróć do trasy</span></div>'+h;
   el.innerHTML=h;el.hidden=!h;el.scrollTop=0;ask();
 }
 const stZoom=i=>isBus(i)?240:isTram(i)?130:isFx(i)?120:kFit*9;
@@ -609,14 +629,16 @@ function upFrom(){
   if(!sel||!['station','rel','line','track','port'].includes(sel.type))return;let n=0;for(let u=sel.up;u;u=u.up)if(++n>20){u.up=undefined;break}
   const{type,id,key,t,past,all,more,kind,ag,back,up}=sel,h=document.querySelector('#card h2');return{type,id,key,t,past,all,more,kind,ag,back,up,name:type==='station'?ST[id][0]:h?h.textContent:'',scroll:$('card').scrollTop,cam:[k,(W/2-tx)/k,(H/2-ty)/k]};
 }
+// ze stacji klikniętej przy otwartej trasie: ta sama trasa, przewinięcie i widok mapy
+function backToRoute(){const v=route.view;route.view=null;showRoute(!v);if(v){$('card').scrollTop=v.y;fly(...v.cam)}}
 function goUp(){const u=sel.up;if(!u)return;open(u);$('card').scrollTop=u.scroll;fly(...u.cam);const b=document.querySelector('#card .back')||$('x');if(b)b.focus({preventScroll:true})}
 const again=()=>{const s=$('card').scrollTop;open(sel);$('card').scrollTop=s}; // odśwież kartę bez przewijania
 $('card').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
-  if(b.id==='x'){open(null);cv.focus()}
+  if(b.id==='x'){if(sel&&sel.type!=='route'&&route.result)backToRoute();else{open(null);cv.focus()}}
   else if(d.from!=null||d.to!=null){const s={...sel},y=$('card').scrollTop,cam=[k,(W/2-tx)/k,(H/2-ty)/k];startRoute(d.from!=null?[+d.from,null]:[null,+d.to]);route.home={s,y,cam};homeBtn()}
   else if(d.add!=null){const e=route.stops.indexOf(null);if(e>=0)route.stops[e]=+d.add;else route.stops.push(+d.add);showRoute(true)}
-  else if(d.back)showRoute(true);
+  else if(d.back)backToRoute();
   else if(d.mine){if(!b.disabled){mineFromRoute(route.result);b.disabled=true;b.textContent='Dodano do przejazdów'}}
   else if(d.reach)enterReach(+d.reach);
   else if(d.train){const p=sel.tr&&livePos(sel.tr,secNow());if(p)toTrain(p)}
@@ -793,24 +815,27 @@ const loads=new Map(),script=src=>{let q=loads.get(src);if(!q){q=new Promise((ok
 const packGeo={},packRJ={};self.onPack=(n,g)=>{packGeo[n]=g};self.onPackRJ=(n,g)=>{packRJ[n]=g};
 const SAME=new Map(),DRAWN=new Map(); // DRAWN: ulica wspólna dla kilku paczek rysuje się raz, w sieci miejskiej
 const turn=(q,u,v)=>{let x=Math.round(ST[u][1]*500),y=Math.round(ST[u][2]*500);const P=[],o=[];for(let i=0;i<q.length;i+=2)P.push([x+=q[i],y+=q[i+1]]);x=Math.round(ST[v][1]*500);y=Math.round(ST[v][2]*500);for(const[a,b]of P.reverse()){o.push(a-x,b-y);x=a;y=b}return o}; // przebieg zapisany w drugą stronę
-function packDraw(p){ // przystanki i trasy na mapę
+// Układanie paczki dzieli się na kroki, żeby duże miasto nie zatrzymywało ruchu mapy; packDraw robi wszystkie naraz.
+let laying=null;const layAll=()=>{const q=laying;if(q){while(!q.next().done);laying=null}};
+function packDraw(p){layAll();laying=packSteps(p);layAll()}
+function* packSteps(p){ // przystanki i trasy na mapę
   const G=packGeo[p.k];if(p.geo||!G)return;delete packGeo[p.k];const b=ST.length,l0=p.l0=LN.length,ids=p.ids=[],id=v=>v>=1e5?ids[v-1e5]:v;
   for(let n=0;n<G.st.length;n++){const s=G.st[n],own=s.length>4,key=own?s[4]*1e5+s[5]:p.i*1e5+n,i=SAME.get(key);if(i!=null){ids.push(i);continue}SAME.set(key,ST.length);ids.push(ST.length);if(shared.has(key)){const v=shared.get(key);mateOf.set(ST.length,v);HUB.get(v)[1].push(ST.length)}ST.push([s[0],s[1],s[2],385+(s[3]?512:0),own?PK[s[4]].ct:p.ct]);stSegs.push([]);adj.push([]);near.push([]);if(T)T.at.push([])}
-  const FK=new Set();if(G.fl){const f=new Set(G.fl);for(const[l,t]of G.segs)if(f.has(l))for(let i=1;i<t.length;i++)FK.add(edgeKey(id(t[i-1]),id(t[i])))}
+  yield;const FK=new Set();if(G.fl){const f=new Set(G.fl);for(const[l,t]of G.segs)if(f.has(l))for(let i=1;i<t.length;i++)FK.add(edgeKey(id(t[i-1]),id(t[i])))}
   if(G.far){farOn=true;for(let i=0;i<G.far.length;i+=2)farK[ids[G.far[i]]]=G.far[i+1]}
   for(const l of G.lines)LN.push([l[0],l[1],busCol(p,l[3]),l[2],'t',p.ct,1,p.i]);
   for(const t of G.tracks){const u=id(t[0]),v=id(t[1]),key=edgeKey(u,v);if(edge.has(key))continue;const q=t.slice(2);TRK.set(key,u<v?q:turn(q,u,v))}
-  const list=G.segs.map(s=>[s[0]+l0,'a',0,s[1].map(id)]),has=new Set(),lost=new Set();addSegs(list);p.box=[1e9,1e9,-1e9,-1e9];
-  for(const[,,,q]of list)for(let i=1;i<q.length;i++){const key=edgeKey(q[i-1],q[i]);if(has.has(key))continue;has.add(key);const o=DRAWN.get(key);let t=o&&o[1];if(o){grow(p.box,t.box);if(p.city<0||o[0].city>=0)continue;lost.add(t)}else{t=new Track(key);t.far=FK.has(key);grow(p.box,t.box)}DRAWN.set(key,[p,t]);p.l.push(t)}if(lost.size)for(const x of PK)if(x!==p&&x.l.length)x.l=x.l.filter(t=>!lost.has(t));
+  yield;const list=G.segs.map(s=>[s[0]+l0,'a',0,s[1].map(id)]),has=new Set(),lost=new Set();for(let i=0;i<list.length;i+=25){addSegs(list.slice(i,i+25));yield}p.box=[1e9,1e9,-1e9,-1e9];let nn=0;
+  for(const[,,,q]of list){if(!(++nn%40))yield;for(let i=1;i<q.length;i++){const key=edgeKey(q[i-1],q[i]);if(has.has(key))continue;has.add(key);const o=DRAWN.get(key);let t=o&&o[1];if(o){grow(p.box,t.box);if(p.city<0||o[0].city>=0)continue;lost.add(t)}else{t=new Track(key);t.far=FK.has(key);grow(p.box,t.box)}DRAWN.set(key,[p,t]);p.l.push(t)}}yield;if(lost.size)for(const x of PK)if(x!==p&&x.l.length)x.l=x.l.filter(t=>!lost.has(t));
   const own=[];for(let i=b;i<ST.length;i++){own.push(i);intoCell(i);lineCount[i]=new Set(stSegs[i].map(s=>s.line)).size}for(const[,,,q]of list)for(const v of q)if(v<b)lineCount[v]=new Set(stSegs[v].map(s=>s.line)).size;
-  addNear(own);setLate(b,ST.length);if(G.local)p.local=G.local;p.geo=true;if(whole)whole.more(b,ST.length);nl=null;ask();
+  yield;addNear(own);yield;setLate(b,ST.length);if(G.local)p.local=G.local;p.geo=true;if(whole)whole.more(b,ST.length);nlNew.push(p);if(lost.size&&nl)nl.rough=true;ask();
 }
 function packTimes(p){if(p.rj||!p.geo||!T||!packRJ[p.k])return;cityRJ(packRJ[p.k],p.k,p);delete packRJ[p.k];p.rj=true;p.near.clear()}
 const packLoad=(list,times)=>Promise.all(list.map(p=>Promise.all([p.geo||packGeo[p.k]||script(`bus/${p.k}.js`),times&&!p.rj&&script(`bus/${p.k}-rj.js`)]).then(()=>{packDraw(p);if(times)packTimes(p)},()=>{p.bad=true;setTimeout(()=>{p.bad=false},15000)})));
 // po zatrzymaniu mapy: wczytaj to, co właśnie widać
 // w trakcie zbliżania: plik miasta pobieramy, gdy tylko pojawi się na ekranie, i układamy na mapie jeszcze przed końcem ruchu
 let earlyT=0;// jedna paczka na klatkę, najpierw miasto pod środkiem ekranu
-const soonL=[],drawNext=()=>{const x=(W/2-tx)/k,y=(H/2-ty)/k,d=p=>Math.max(0,p.box[0]-x,x-p.box[2],p.box[1]-y,y-p.box[3])+(p.city>=0?0:5);soonL.sort((a,b)=>d(b)-d(a));const p=soonL.pop();if(p){p.soon=false;packDraw(p)}if(soonL.length)setTimeout(drawNext,busy()?70:20)},drawSoon=p=>{if(p.soon||p.geo)return;p.soon=true;soonL.push(p);if(soonL.length===1)setTimeout(drawNext,0)};
+const soonL=[],drawNext=()=>{const x=(W/2-tx)/k,y=(H/2-ty)/k,d=p=>Math.max(0,p.box[0]-x,x-p.box[2],p.box[1]-y,y-p.box[3])+(p.city>=0?0:5);soonL.sort((a,b)=>d(b)-d(a));const p=soonL.pop(),next=()=>{if(soonL.length)setTimeout(drawNext,busy()?70:20)};if(!p)return;p.soon=false;layAll();const g=laying=packSteps(p),go=()=>{if(laying===g){const t=performance.now();while(performance.now()-t<4)if(g.next().done){laying=null;break}if(laying)return void setTimeout(go,8)}next()};go()},drawSoon=p=>{if(p.soon||p.geo||laying&&!packGeo[p.k])return;p.soon=true;soonL.push(p);if(soonL.length===1&&!laying)setTimeout(drawNext,0)};
 function early(){
   const n=performance.now();if(n<earlyT||!show.o||inMode())return;earlyT=n+100;
   for(const p of PK){if(p.geo||p.bad||!(k>(p.city>=0?6:p.far?5:15))||!inView(p.box,W*.2,H*.2))continue;if(packGeo[p.k]){if(k>(p.city>=0?10:p.far?7:24))drawSoon(p)}else if(!p.ask){p.ask=true;script(`bus/${p.k}.js`).then(()=>{earlyT=0;ask()},()=>{p.ask=false;p.bad=true;setTimeout(()=>{p.bad=false},15000)})}}
@@ -1479,7 +1504,7 @@ function routeCard(){
 function startRoute(stops){route.stops=stops;route.rails=false;route.opt='fast';showRoute(true);const e=stops.indexOf(null);if(e>=0){const f=$('stop-'+e);if(f)f.focus()}}
 function showRoute(move){solve();if(route.wait)route.moveTo=route.moveTo||move;syncWhen();open({type:'route'});const R=route.result;if(R&&move){const b=[1e9,1e9,-1e9,-1e9];for(const l of R.legs)for(const g of l.parts)for(const v of g.ids){b[0]=Math.min(b[0],ST[v][1]);b[1]=Math.min(b[1],ST[v][2]);b[2]=Math.max(b[2],ST[v][1]);b[3]=Math.max(b[3],ST[v][2])}if(b[0]<1e9)frame(b)}}
 const homeBtn=()=>{const h=route.home;$('home').hidden=!h;if(h)$('home').setAttribute('aria-label',h.s.type==='port'?'Wróć: '+lotName(LOT[h.s.id]):'Wróć do stacji '+ST[h.s.id][0])};
-function closeRoute(){route.home=null;homeBtn();route.at=null;route.by=false;route.rails=false;route.opt='fast';route.stops=[null,null];route.result=route.fail=null;route.wait=false;open(null)}
+function closeRoute(){route.home=route.view=null;homeBtn();route.at=null;route.by=false;route.rails=false;route.opt='fast';route.stops=[null,null];route.result=route.fail=null;route.wait=false;open(null)}
 // --- ruch kamery
 let anim=0,flying=false,gliding=false;
 const halt=()=>{cancelAnimationFrame(anim);flying=gliding=false};
@@ -1530,7 +1555,7 @@ cv.addEventListener('wheel',e=>{
 cv.addEventListener('dblclick',e=>zoomAt(1.8,e.clientX,e.clientY));
 cv.addEventListener('keydown',e=>{
   const m={ArrowLeft:[70,0],ArrowRight:[-70,0],ArrowUp:[0,70],ArrowDown:[0,-70]}[e.key];
-  if(m){tx+=m[0];ty+=m[1];ask();e.preventDefault()}else if(e.key==='+'||e.key==='=')zoomAt(1.3,W/2,H/2);else if(e.key==='-')zoomAt(1/1.3,W/2,H/2);else if(e.key==='Escape'){if(reaching())leaveReach();else if(inMode())leaveMode();else open(null)}
+  if(m){tx+=m[0];ty+=m[1];ask();e.preventDefault()}else if(e.key==='+'||e.key==='=')zoomAt(1.3,W/2,H/2);else if(e.key==='-')zoomAt(1/1.3,W/2,H/2);else if(e.key==='Escape'){if(reaching())leaveReach();else if(inMode())leaveMode();else if(sel&&sel.type!=='route'&&route.result)backToRoute();else open(null)}
 });
 $('zi').onclick=()=>fly(k*1.8,(W/2-tx)/k,(H/2-ty)/k);
 $('zo').onclick=()=>fly(k/1.65,(W/2-tx)/k,(H/2-ty)/k);
@@ -1916,7 +1941,7 @@ if(TM)$('rows').insertAdjacentHTML('beforeend',`<label for="s-t"><input type="ch
 if(PK.length){$('rows').insertAdjacentHTML('beforeend',`<label for="s-o"><input type="checkbox" id="s-o" checked><svg width="52" height="18" aria-hidden="true"><path d="M2 9H50" stroke="var(--demo)" stroke-width="1.7" opacity=".5"/><circle cx="26" cy="9" r="2.3" fill="var(--card)" stroke="var(--ink)" stroke-width="1.2"/></svg><span>Autobusy</span><small>po zbliżeniu</small></label>`);$('s-o').onchange=e=>{show.o=e.target.checked;ask()}}
 if(FM){$('rows').insertAdjacentHTML('beforeend',`<label for="s-f"><input type="checkbox" id="s-f" checked><svg width="52" height="18" aria-hidden="true"><rect x="17.5" y=".6" width="17" height="17" rx="4" fill="${FXC}" stroke="var(--ink)" stroke-width="1.2"/><path transform="translate(26 9.1) scale(1.22)" fill="#10220a" fill-rule="evenodd" d="${COACHD}"/></svg><span>FlixBus</span><small>pusty: sezonowy</small></label><p class="dwl"><svg width="52" height="18" aria-hidden="true"><rect x="17.5" y=".6" width="17" height="17" rx="4" fill="${DWC}" stroke="var(--ink)" stroke-width="1.2"/><path transform="translate(26 9.1) scale(1.22)" fill="#1d2433" fill-rule="evenodd" d="${BUSD}"/></svg><span>Wspólny dworzec lub główny przystanek</span></p>`);$('s-f').onchange=e=>{show.f=e.target.checked;ask()}}
 if(TM)$('s-t').onchange=e=>{show.t=e.target.checked;ask()};
-$('rows').insertAdjacentHTML('afterend',`<details class="sub"><summary>Szczegóły mapy</summary><label for="s-w"><input type="checkbox" id="s-w" checked><svg width="52" height="18" aria-hidden="true"><path d="M2 12C12 2 20 16 30 8S44 6 50 9" fill="none" stroke="#9cc4e0" stroke-width="5" stroke-linecap="round"/></svg><span>Rzeki, jeziora i morze</span></label><label for="s-z"><input type="checkbox" id="s-z" checked><svg width="52" height="18" aria-hidden="true"><rect x="6" y="2" width="40" height="14" rx="4" fill="#a9cf98"/></svg><span>Lasy i parki</span></label><label for="s-g"><input type="checkbox" id="s-g" checked><svg width="52" height="18" aria-hidden="true"><path d="M3 9H50" stroke="#a287b8" stroke-width="2.5" stroke-dasharray="9 5"/></svg><span>Granice województw</span></label><label for="s-lt"><input type="checkbox" id="s-lt" checked><svg width="52" height="22" viewBox="0 -2 52 22" aria-hidden="true"><circle cx="26" cy="9" r="10" fill="#3f5f8f"/><path transform="translate(26 9) rotate(45) scale(.9)" fill="#fff" d="M0-7.2C.8-7.2 1.2-6 1.2-4.8V-2L7 1.9V3.5L1.2 1.7V4.7L3 6.1V7.2L0 6.4-3 7.2V6.1L-1.2 4.7V1.7L-7 3.5V1.9L-1.2-2V-4.8C-1.2-6-.8-7.2 0-7.2Z"/></svg><span>Lotniska</span></label><label for="s-wn"><input type="checkbox" id="s-wn" checked><svg width="52" height="18" aria-hidden="true"><text x="26" y="14" text-anchor="middle" font-size="14" font-style="italic" fill="currentColor">Wisła</text></svg><span>Nazwy wód, lasów i parków</span></label></details>`);const NAT=['w','z','wn','g','lt'],NAT1=['w','z','g','lt'];$('s-g').onchange=e=>{show.g=e.target.checked;natura()};$('s-lt').onchange=e=>{show.lt=e.target.checked;natura()};const natura=()=>{$('s-wn').disabled=!show.w&&!show.z;nl=null;nwP=null;$('plain').textContent=NAT1.some(n=>show[n])?'Prosta mapa':'Pełna mapa';store('mapa-krajobraz',NAT.map(n=>show[n]?1:0).join(''));krajobraz();ask()};$('s-wn').onchange=e=>{show.wn=e.target.checked;natura()};$('s-z').onchange=e=>{show.z=e.target.checked;natura()};$('s-w').onchange=e=>{show.w=e.target.checked;natura()};
+$('rows').insertAdjacentHTML('afterend',`<details class="sub"><summary>Szczegóły mapy</summary><label for="s-w"><input type="checkbox" id="s-w" checked><svg width="52" height="18" aria-hidden="true"><path d="M2 12C12 2 20 16 30 8S44 6 50 9" fill="none" stroke="#9cc4e0" stroke-width="5" stroke-linecap="round"/></svg><span>Rzeki, jeziora i morze</span></label><label for="s-z"><input type="checkbox" id="s-z" checked><svg width="52" height="18" aria-hidden="true"><rect x="6" y="2" width="40" height="14" rx="4" fill="#a9cf98"/></svg><span>Lasy i parki</span></label><label for="s-g"><input type="checkbox" id="s-g" checked><svg width="52" height="18" aria-hidden="true"><path d="M3 9H50" stroke="#a287b8" stroke-width="2.5" stroke-dasharray="9 5"/></svg><span>Granice województw</span></label><label for="s-lt"><input type="checkbox" id="s-lt" checked><svg width="52" height="22" viewBox="0 -2 52 22" aria-hidden="true"><circle cx="26" cy="9" r="10" fill="#3f5f8f"/><path transform="translate(26 9) rotate(45) scale(.9)" fill="#fff" d="M0-7.2C.8-7.2 1.2-6 1.2-4.8V-2L7 1.9V3.5L1.2 1.7V4.7L3 6.1V7.2L0 6.4-3 7.2V6.1L-1.2 4.7V1.7L-7 3.5V1.9L-1.2-2V-4.8C-1.2-6-.8-7.2 0-7.2Z"/></svg><span>Lotniska</span></label><label for="s-wn"><input type="checkbox" id="s-wn" checked><svg width="52" height="18" aria-hidden="true"><text x="26" y="14" text-anchor="middle" font-size="14" font-style="italic" fill="currentColor">Wisła</text></svg><span>Nazwy wód, lasów i parków</span></label></details>`);const NAT=['w','z','wn','g','lt'],NAT1=['w','z','g','lt'];$('s-g').onchange=e=>{show.g=e.target.checked;natura()};$('s-lt').onchange=e=>{show.lt=e.target.checked;natura()};const natura=()=>{$('s-wn').disabled=!show.w&&!show.z;blNew=true;nwP=null;$('plain').textContent=NAT1.some(n=>show[n])?'Prosta mapa':'Pełna mapa';store('mapa-krajobraz',NAT.map(n=>show[n]?1:0).join(''));krajobraz();ask()};$('s-wn').onchange=e=>{show.wn=e.target.checked;natura()};$('s-z').onchange=e=>{show.z=e.target.checked;natura()};$('s-w').onchange=e=>{show.w=e.target.checked;natura()};
 const got=new Set(),grab=async l=>{for(const u of l){if(got.has(u))continue;got.add(u);try{await script(u)}catch{got.delete(u)}await new Promise(r=>idle(r))}},krajobraz=()=>idle(async()=>{if(show.g||show.lt){await grab(['szczegoly.js']);self.onSzczegoly()}if(show.g&&!GR){await grab(['woj.js']);if(self.WOJ&&!GR)granice()}if(show.w)await grab(show.wn?['woda/kraj.js','woda/nazwy.js']:['woda/kraj.js']);if(show.z)await grab(show.wn?['las/kraj.js','las/nazwy.js']:['las/kraj.js'])});
 let natOld=null;function natSync(){for(const n of NAT)$('s-'+n).checked=show[n];natura()}
 $('plain').onclick=()=>{if(NAT1.some(n=>show[n])){natOld=NAT.map(n=>show[n]);for(const n of NAT)show[n]=false}else NAT.forEach((n,i)=>show[n]=natOld?natOld[i]:true);natSync()};

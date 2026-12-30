@@ -13,7 +13,7 @@
 html,body{height:100%;margin:0;overflow:hidden}
 body{background:var(--bg);color:var(--ink);font:16px/1.4 Figtree,"Segoe UI",system-ui,sans-serif}
 canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline:none}
-#glow,#rails{pointer-events:none;will-change:transform}
+#glow,#tlo,#rails{pointer-events:none;will-change:transform}
 canvas.drag{cursor:grabbing}canvas.hit{cursor:pointer}
 button,input{font:inherit;color:inherit}
 button:focus-visible,input:focus-visible,summary:focus-visible,canvas:focus-visible{outline:3px solid var(--blue);outline-offset:-3px}
@@ -124,6 +124,7 @@ summary{padding:10px 14px;font-weight:600;cursor:pointer;min-height:44px}
 @media(max-width:350px){.head .clock{display:none}}@media(max-width:700px){#opts{right:12px;bottom:152px;flex-direction:column}#opts button+button{border-left:0;border-top:1px solid var(--rule)}#side{right:12px;width:auto;max-height:none;z-index:3}#side>#card{position:fixed;bottom:0;left:0;right:0;max-height:45%;border-radius:8px 8px 0 0;z-index:2}#leg{right:auto;left:12px;bottom:12px;width:min(256px,calc(100vw - 80px))}#by{display:none}#reach{top:auto;bottom:12px}.reaching #by{display:block;top:8px;bottom:auto}#mbox{right:12px;width:auto;max-height:52%}.inmode #by{display:block}}
 </style></head><body>
 <canvas id="glow" aria-hidden="true"></canvas>
+<canvas id="tlo" aria-hidden="true"></canvas>
 <canvas id="rails" aria-hidden="true"></canvas>
 <canvas id="map" tabindex="0" aria-label="Mapa linii kolejowych. Strzałki przesuwają, plus i minus zmieniają przybliżenie."></canvas>
 <div id="side"><div class="box" id="top">
