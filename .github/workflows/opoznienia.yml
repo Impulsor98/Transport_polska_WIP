@@ -1,11 +1,13 @@
 # Pobiera opóźnienia pociągów i zapisuje mały plik w gałęzi „live”, skąd czyta go mapa na GitHub Pages.
-# Harmonogram jest wyłączony, dopóki repozytorium jest prywatne: uruchomienia co kilka minut przekroczyłyby darmowy limit minut.
-# Po zmianie na publiczne usuń znak # z dwóch linii poniżej.
+# Uruchamia się co kilka minut. W prywatnym repozytorium przekroczyłoby to darmowy limit minut, więc wtedy wyłącz harmonogram.
 name: Opóźnienia pociągów
 on:
   workflow_dispatch:
-  # schedule:
-  #   - cron: '*/5 * * * *'
+  schedule:
+    - cron: '*/5 * * * *'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/opoznienia.yml', 'narzedzia/opoznienia/**', trains.js]
 permissions:
   contents: write
 concurrency:

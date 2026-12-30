@@ -32,7 +32,7 @@ Ulubione i przebyte trasy zapisują się w przeglądarce.
 `narzedzia/opoznienia/pobierz.js` pobiera dane PKP PLK (Otwarte Dane Kolejowe, opracowanie [Mikołaj Kuranowski](https://mkuran.pl/gtfs/), CC BY 4.0), dopasowuje je do `trains.js` i zapisuje mały plik. Mapa odświeża go co 2 minuty, a danych starszych niż 45 minut nie pokazuje.
 
 - **Lokalnie:** `mkdir -p live && node narzedzia/opoznienia/pobierz.js trains.js live/opoznienia.json`, potem otwórz mapę przez `http://localhost:8000`.
-- **GitHub Pages:** plik przygotowuje `.github/workflows/opoznienia.yml` i zapisuje w gałęzi `live`. Wymaga publicznego repozytorium i włączenia harmonogramu w tym pliku.
+- **GitHub Pages:** plik przygotowuje `.github/workflows/opoznienia.yml` i zapisuje w gałęzi `live`. Uruchamia się co kilka minut i wymaga publicznego repozytorium.
 - **Mapa w Claude:** nie może pobierać danych z zewnątrz, więc opóźnień nie pokazuje.
 
 ## Pliki
