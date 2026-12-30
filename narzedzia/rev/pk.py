@@ -59,7 +59,7 @@ def clean(f,n):
     if f=='g_tribus': n=re.sub(r'\s*\((p[A-Z]|\d)[^)]*\)$','',n)
     if f in('g_pks_nova','g_pks_nova_suprasl','g_pks_opoczno'):
         n=re.sub(r'\b(DP|DG|DW|DK|DR|NR|dp|dg|nr)\b\.?\s*(?=\d|$|DR|DP|DG|DW|DK)','',n);n=re.sub(r'\bL?\d+/P\d+\b|\b\d{3,}[A-Z]{0,2}(/[\d/A-Za-z]+)*\b|\b\d+/\d+(/\d+)*\b|\b(DP|DG|DW|DK|DR|NR)\b|\bL\d\d\b|\b[Dd][gpGP]\d+[a-zA-Z]*','',n)
-    if f=='gdynia_old': n=n.replace('"','')
+    if f=='gdynia': n=n.replace('"','')
     n=re.sub(r'\s*\((NŻ|nż)\)','',n)
     if f=='bialystok': n=re.sub(r'\s*st\. ?\d+','',re.sub(r'\s*\(\d+\)$','',n))
     if f=='gzm': n=re.sub(r'\s+nż$','',n)
@@ -74,7 +74,7 @@ def clean(f,n):
         if n.count('(')<n.count(')'): n=n.replace(')','')
         n=re.sub(r'\s+([/,)])',r'\1',re.sub(r'\s{2,}',' ',n)).strip(' /,')
     n=re.sub(r'\s*,?\s*\b(n[./]?\s?ż\.?|N[./]?Ż\.?)(?=\s|$)','',n)
-    n=re.sub(r'\s+\d{2,4}$','',n) if f in('gdansk','wejherowo','lodz_zbk','pks_rzeszow','g_tribus','jaslo','kalisz_inni','rzeszow','gdynia_old') else n
+    n=re.sub(r'\s+\d{2,4}$','',n) if f in('gdansk','wejherowo','lodz_zbk','pks_rzeszow','g_tribus','jaslo','kalisz_inni','rzeszow','gdynia') else n
     n=re.sub(r'\s+([,/])',r'\1',re.sub(r'\s{2,}',' ',n)).strip(' ,/–-');n=re.sub(r',\s*(I{1,3}|IV)$',r' \1',n)
     def cap(w,i):
         u=w.strip('(),"')

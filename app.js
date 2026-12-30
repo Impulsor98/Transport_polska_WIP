@@ -778,7 +778,7 @@ function addRuns(g0,slotOf){
 self.onTrams=()=>cityRJ(self.TRJ,'TRAM');
 const dig=(()=>{const m=new Uint8Array(128);[...'0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'].forEach((c,i)=>m[c.charCodeAt(0)]=i);return m})();
 function cityRJ(Q,kind,P){
-  const J=self.RJ;if(!J||!Q||!TM||J[kind])return;J[kind]=true;const ag=J.ag.length,hop=new Map(),g0=J.poc.length,id=P?v=>v>=1e5?P.ids[v-1e5]:v:v=>v+TM.n;
+  const J=self.RJ;if(!J||!Q||!TM||J[kind])return;J[kind]=true;const ag=J.ag.length,hop=new Map(),g0=J.poc.length;(P||MIA).g0=g0;(P||MIA).nr=Q.runs.length;const id=P?v=>v>=1e5?P.ids[v-1e5]:v:v=>v+TM.n;
   if(P)P.ag.forEach((n,i)=>J.ag.push(['BUS',n||'Autobus, '+P.name,busCol(P,i),P.ct,P.sub[i]]));else CT.slice(0,NTC).forEach((q,n)=>J.ag.push(['TRAM','Tramwaj, '+q[0],q[1],n,q[2]]));
   for(const[ci,no,n,q,pt]of Q.runs){
     const s=[];let u=id(q[0]);for(let i=1;i<q.length;i++){const v=id(q[i]),key=u*1e5+v;let h=hop.get(key);if(h==null){h=J.hops.length;J.hops.push([u,v]);hop.set(key,h)}s.push(h);u=v}
@@ -1341,7 +1341,7 @@ function connCard(){
     h+='</ol>';
   });
   if(R.legs.some(l=>l.parts.some(railPart)))h+='<div class="act"><button data-mine="1">Dodaj do moich przejazdów</button></div>';
-  return h+opoNote(R.legs.some(l=>l.parts.some(railPart)),R.legs.some(l=>l.parts.some(g=>g.r&&g.r.fx)))+validity();
+  return h+opoNote(R.legs.flatMap(l=>l.parts.filter(g=>g.r&&T.ag[g.g[0]][0]!=='METRO').map(g=>g.r)))+validity();
 }
 const stopRows=(l,rel)=>l.map(([v,m])=>`<button data-st="${v}" class="stop"><span>${esc(ST[v][0])}</span><small>${rel?m?minText(m):'start':hm(m)}</small></button>`).join('');
 // czy między tymi chwilami mija noc (jest po drodze 3:00)
@@ -1372,8 +1372,19 @@ function filters(q,all){
 // Strona w Claude nie może pobierać danych z zewnątrz, więc tam opóźnień nie ma. Na GitHub Pages plik leży w gałęzi „live” tego samego repozytorium.
 const OPO={t:0,d:null,f:{t:0,d:null},min:3,max:90,old:20},opoUrl=(()=>{const h=location.hostname,m=/^([\w-]+)\.github\.io$/.exec(h);if(m)return`https://raw.githubusercontent.com/${m[1]}/${location.pathname.split('/')[1]||h}/live/opoznienia.json`;return h==='localhost'||h==='127.0.0.1'?'live/opoznienia.json':null})();
 const opoOn=(o=OPO)=>!!o.d&&Date.now()-o.t<OPO.max*6e4; // OPO = pociągi, OPO.f = FlixBus
+// komunikacja miejska: live/m/klucz.json, pobierany dopiero, gdy na ekranie jest kurs z tego miasta. b = autobusy, r = tramwaje, n = liczba przebiegów w rozkładzie, z którego powstał
+const MIA={g0:0,nr:0,m:new Map(),keys:new Set(),max:20},opoDay=d=>{let y=opoDays.get(d);if(!y)opoDays.set(d,y=new Date(T.utc+d*864e5).toISOString().slice(0,10).replace(/-/g,''));return y};
+const miaOf=r=>r.slot===SLOTS.rail||r.fx?null:(p=>p&&MIA.keys.has(p.k)?p:null)(r.slot>=SLOTS.pack?PK[r.slot-SLOTS.pack]:PK.find(p=>p.city===r.slot-1)),miaOn=p=>(c=>!!c&&!!c.d&&Date.now()-c.t<MIA.max*6e4)(MIA.m.get(p.k));
+async function miaAsk(p,c){
+  if(!c)MIA.m.set(p.k,c={t:0,d:null,q:0});c.q=Date.now();
+  try{const q=await fetch(opoUrl.replace('opoznienia.json',`m/${p.k}.json`),{cache:'no-cache'});if(!q.ok)return;const J=await q.json(),t=Date.parse(J.t);if(J.v===1&&t)opoNew(()=>{c.t=t;c.d=J})}catch{}
+}
+function miaVec(r,trip,d){
+  const p=miaOf(r),today=dayOf(nowMin());if(!p||d<today-1||d>today)return 0;const c=MIA.m.get(p.k);if(!c||Date.now()-c.q>11e4)miaAsk(p,c);if(!c||!miaOn(p))return 0;
+  const bus=r.slot>=SLOTS.pack,o=bus?p:MIA,D=c.d[bus?'b':'r'];return c.d.n[bus?0:1]===o.nr&&D&&D[opoDay(d)]&&D[opoDay(d)][`${r.g-o.g0}|${T.trip.st[trip]}|${r.arr[r.arr.length-1]}`]||0;
+}
 const opoDays=new Map(),opoVec=(trip,d)=>{
-  const r=T.trip.run[trip],o=r.fx?OPO.f:OPO;if(!opoOn(o)||!r.fx&&r.slot!==SLOTS.rail)return 0;let y=opoDays.get(d);if(!y)opoDays.set(d,y=new Date(T.utc+d*864e5).toISOString().slice(0,10).replace(/-/g,''));const D=o.d[y];
+  const r=T.trip.run[trip],o=r.fx?OPO.f:OPO;if(!r.fx&&r.slot!==SLOTS.rail)return miaVec(r,trip,d);if(!opoOn(o))return 0;const D=o.d[opoDay(d)];
   return D&&D[r.fx?`${T.poc[r.g][1]}|${T.trip.st[trip]}|${r.arr[r.arr.length-1]}`:`${T.ag[T.poc[T.trip.run[trip].g][0]][0]}|${T.naz[T.trip.nm[trip]]}|${T.trip.st[trip]}`]||0;
 };
 // opóźnienie kursu (numer kursu, dzień rozkładu) w danym miejscu: 0 = odjazd ze startu, 2i-1 = przyjazd na i-tą stację, 2i = odjazd z niej; 'x' = odwołany
@@ -1384,17 +1395,21 @@ const opoTag=x=>x==='x'?'<span class="opo">odwołany</span>':x>=OPO.min?`<span c
 const depLate=([m,r,i,t])=>opo(t,Math.round((m-T.trip.st[t]-r.dep[i])/1440),2*i),opoDep=g=>g.lt?opo(g.lt[0],g.lt[1],2*g.lt[2]):0,opoArr=g=>g.lt?opo(g.lt[0],g.lt[1],2*g.lt[3]-1):0,opoTop=g=>{const a=opoDep(g),b=opoArr(g);return a==='x'?a:a>=OPO.min?a:b};
 // źródło miewa godzinne przerwy: wtedy piszemy, z której godziny są dane, a po 90 minutach ich nie używamy
 const opoAge=(o=OPO)=>`stan na ${clockF.format(o.t)}${Date.now()-o.t>OPO.old*6e4?', nowszych danych chwilowo brak':''}`,opoGone=(o=OPO)=>o.t&&!opoOn(o)?`Opóźnień ${o===OPO?'':'FlixBusa '}chwilowo brak, ostatnie dane z ${clockF.format(o.t)}.`:'';
-const opoNote=(rail,fx)=>[rail&&OPO,fx&&OPO.f].filter(Boolean).map(o=>opoOn(o)?`Opóźnienia: ${o===OPO?'PKP PLK':'FlixBus'}, ${opoAge(o)}.`:opoGone(o)).filter(Boolean).map(t=>`<p>${t}</p>`).join('');
+const opoNote=runs=>[runs.some(r=>r.slot===SLOTS.rail)&&OPO,runs.some(r=>r.fx)&&OPO.f,...new Set(runs.map(miaOf))].filter(Boolean).map(o=>o.k?miaOn(o)?`Opóźnienia: ${o.name}, stan na ${clockF.format(MIA.m.get(o.k).t)}.`:'':opoOn(o)?`Opóźnienia: ${o===OPO?'PKP PLK':'FlixBus'}, ${opoAge(o)}.`:opoGone(o)).filter(Boolean).map(t=>`<p>${t}</p>`).join('');
 const opoSig=()=>route.opts?route.opts.map(o=>o.legs.map(l=>l.parts.map(g=>g.lt?opoDep(g)+'.'+opoArr(g):'').join()).join()).join('|'):'';
 let opoTimer=0;async function opoLoad(){
   clearTimeout(opoTimer);if(!opoUrl)return;opoTimer=setTimeout(opoLoad,12e4);if(document.hidden||!T)return;
-  try{const q=await fetch(opoUrl,{cache:'no-cache'});if(!q.ok)return;const J=await q.json(),was=opoSig(),oks=()=>opoOn()+'|'+opoOn(OPO.f),on=oks();if(J.v!==1)return;for(const[o,x]of[[OPO,J],[OPO.f,J.f]]){const t=x&&Date.parse(x.t);if(t&&x.d&&typeof x.d==='object'){o.t=t;o.d=x.d}}LIVE.b=null;
-    if(sel&&sel.type==='live'){liveInfo();ask()}else if(sel&&sel.type==='rel')relWay();else if(sel&&sel.type==='station'&&$('deps'))$('deps').innerHTML=depBox(sel);else if(sel&&sel.type==='route'&&(was!==opoSig()||on!==oks()))again()}catch{}
+  try{const q=await fetch(opoUrl,{cache:'no-cache'});if(!q.ok)return;const J=await q.json();if(J.v!==1)return;opoNew(()=>{for(const[o,x]of[[OPO,J],[OPO.f,J.f]]){const t=x&&Date.parse(x.t);if(t&&x.d&&typeof x.d==='object'){o.t=t;o.d=x.d}}if(Array.isArray(J.m))MIA.keys=new Set(J.m);LIVE.b=null})}catch{}
+}
+// nowe dane: odświeżamy to, co jest na ekranie; trasę tylko wtedy, gdy coś się w niej zmieniło
+function opoNew(set){
+  const was=opoSig(),oks=()=>[opoOn(),opoOn(OPO.f),...PK.filter(p=>MIA.m.has(p.k)&&miaOn(p)).map(p=>p.k)].join(),on=oks();set();
+    if(sel&&sel.type==='live'){liveInfo();ask()}else if(sel&&sel.type==='rel')relWay();else if(sel&&sel.type==='station'&&$('deps'))$('deps').innerHTML=depBox(sel);else if(sel&&sel.type==='route'&&(was!==opoSig()||on!==oks()))again();
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)opoLoad()});
 function depBox(q){
-  const n=q.more?30:6,now=nowMin(),l=departures(q.id,now,n,3,r=>passes(q,r));if(opoOn()||opoOn(OPO.f)){const L=departures(q.id,now-240,1e3,0,r=>(r.slot===SLOTS.rail||r.fx)&&passes(q,r)).filter(x=>x[0]<now&&x[0]+depLate(x)>=now);l.unshift(...L)}q.next=l.length?Math.min(...l.map(x=>x[0]+(x[0]<now?depLate(x):0))):null;if(!l.length)return'<h3>Najbliższe odjazdy</h3><p>Brak odjazdów w najbliższych dniach.</p>';
-  return`<h3>Najbliższe odjazdy</h3><ul class="deps">${l.map(x=>{const[t,r]=x,g=T.poc[r.g],y=r.S.st[r.S.st.length-1],dn=dayName(t);return`<li><button data-rel="${esc(relKey(r))}" data-of="${q.id}" data-t="${t}" data-end="${y}"><time>${hm(t)}${dn?`<small>${dn}</small>`:''}</time>${pill(g[1]||T.ag[g[0]][0],colAg(g))}<span>${esc(ST[y][0])} ${opoTag(depLate(x))}</span></button></li>`}).join('')}</ul>${opoNote(l.some(x=>x[1].slot===SLOTS.rail),l.some(x=>x[1].fx))}${q.more||l.length<n?'':'<div class="act"><button data-more="1">Więcej odjazdów</button></div>'}`;
+  const n=q.more?30:6,now=nowMin(),l=departures(q.id,now,n,3,r=>passes(q,r));if(opoOn()||opoOn(OPO.f)){const L=departures(q.id,now-240,1e3,0,r=>(r.slot===SLOTS.rail||r.fx)&&passes(q,r)).filter(x=>x[0]<now&&x[0]+depLate(x)>=now);l.unshift(...L)}if(MIA.keys.size&&l.some(x=>miaOf(x[1])))l.unshift(...departures(q.id,now-40,1e3,0,r=>miaOf(r)&&passes(q,r)).filter(x=>x[0]<now&&x[0]+depLate(x)>=now));l.sort((a,b)=>a[0]-b[0]);q.next=l.length?Math.min(...l.map(x=>x[0]+(x[0]<now?depLate(x):0))):null;if(!l.length)return'<h3>Najbliższe odjazdy</h3><p>Brak odjazdów w najbliższych dniach.</p>';
+  return`<h3>Najbliższe odjazdy</h3><ul class="deps">${l.map(x=>{const[t,r]=x,g=T.poc[r.g],y=r.S.st[r.S.st.length-1],dn=dayName(t);return`<li><button data-rel="${esc(relKey(r))}" data-of="${q.id}" data-t="${t}" data-end="${y}"><time>${hm(t)}${dn?`<small>${dn}</small>`:''}</time>${pill(g[1]||T.ag[g[0]][0],colAg(g))}<span>${esc(ST[y][0])} ${opoTag(depLate(x))}</span></button></li>`}).join('')}</ul>${opoNote(l.map(x=>x[1]))}${q.more||l.length<n?'':'<div class="act"><button data-more="1">Więcej odjazdów</button></div>'}`;
 }
 // wszystkie linie i relacje przez stację, w obu kierunkach; x i y to krańce najczęstszej trasy
 function relations(v){
@@ -1435,12 +1450,12 @@ const TRI='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd"
 function wayRows(q,a,pick,o){
   const S=a.S.st,N=S.length-1,tr=q.tr,t=tr?secNow():0;let on=false,late=0,h='';
   if(tr){const p=livePos(tr,t),x=t-tr.s;on=!tr.off&&x>=0&&x<tr.arr[N];late=tr.off?'x':on?tr.late:depLate(pick);h+=`<div class="now"><p>${[trainAt(tr,t),opoTag(late)].filter(Boolean).join(' ')}</p>${p?'<button data-train="1" aria-label="Przybliż na pociąg" title="Przybliż na pociąg"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>':''}</div>`}
-  const fd=!tr&&a.fx&&pick?Math.round((o-T.trip.st[pick[3]])/1440):null;if(fd!=null){late=depLate(pick);if(!late)late=opo(pick[3],fd,1e4);const x=opoTag(late);if(x)h+=`<div class="now"><p>${x}</p></div>`}
+  const fd=!tr&&pick&&(a.fx||miaOf(a))?Math.round((o-T.trip.st[pick[3]])/1440):null;if(fd!=null){late=depLate(pick);if(!late)late=opo(pick[3],fd,1e4);const x=opoTag(late);if(x)h+=`<div class="now"><p>${x}</p></div>`}
   const row=i=>{const v=S[i],at=pick?hm(o+(i<N?a.dep[i]:a.arr[i])):i?minText(a.arr[i]):'start',e=tr&&!tr.off?Math.round(i<N?tr.dep[i]-a.dep[i]:tr.arr[i]-a.arr[i]):fd!=null&&late!=='x'?opo(pick[3],fd,i<N?2*i:2*i-1):0,was=on&&(tr.go?i<=tr.h:i<tr.h),here=on&&i===tr.h;
     return`<button class="pt${i?'':' first'}${i===N?' last':''}${v===q.id?' me':''}${was?' was':''}${here?tr.go?' go':' at':''}" data-st="${v}"><time>${at}</time><b>${esc(ST[v][0])}</b>${e>=OPO.min?`<small>ok. ${hm(o+(i<N?a.dep[i]:a.arr[i])+e)}</small>`:''}${here?`<i class="ti${late>=OPO.min?' late':''}">${TRI}</i>`:''}</button>`};
   const cut=on&&tr.h>3?tr.h:1,mid=S.slice(1,cut).map((v,i)=>row(i+1)).join('');
   h+=`<div class="ride line${pick?'':' rel'}" style="--c:${cssCol(colAg(T.poc[a.g]))}">${row(0)}${mid?`<details${q.past?' open':''}><summary>${cut-1} ${cut-1>1&&(cut-1)%10>1&&(cut-1)%10<5&&((cut-1)%100<10||(cut-1)%100>20)?'minięte przystanki':'miniętych przystanków'}</summary>${mid}</details>`:''}${S.slice(cut).map((v,i)=>row(i+cut)).join('')}</div>`;
-  return h+opoNote(tr&&T.ag[T.poc[a.g][0]][0]!=='METRO',a.fx&&pick);
+  return h+(pick&&T.ag[T.poc[a.g][0]][0]!=='METRO'?opoNote([a]):'');
 }
 let relTimer=0,relMin=null;
 function relWay(){const w=$('way');if(!w||!sel||sel.type!=='rel'||!sel.way)return;const d=w.querySelector('details'),f=document.activeElement;if(d)sel.past=d.open;const key=f&&w.contains(f)?f.dataset.st:null;w.innerHTML=sel.way();if(key!=null){const b=w.querySelector(`[data-st="${key}"]`);if(b)b.focus({preventScroll:true})}ask()}

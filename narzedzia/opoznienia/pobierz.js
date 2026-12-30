@@ -113,7 +113,17 @@ function pociagi(live,src){
   console.log('pociągi, stan na',plik.t,JSON.stringify(n));return plik;
 }
 const flixbusy=(buf,table)=>{const{plik,n}=convertFlix(buf,table);console.log('FlixBus, stan na',plik.t,JSON.stringify(n));return plik};
-const stan={p:null,f:null},zapisz=()=>fs.writeFileSync(outPath,JSON.stringify({v:1,...stan.p,...(stan.f?{f:stan.f}:{})}));
+const stan={p:null,f:null},miasta={},zapisz=()=>fs.writeFileSync(outPath,JSON.stringify({v:1,...stan.p,...(stan.f?{f:stan.f}:{}),m:Object.keys(miasta).filter(k=>Date.now()-miasta[k]<18e5)}));
+// komunikacja miejska: każde miasto to osobny plik m/klucz.json; błąd jednego nie rusza reszty, a po błędzie czekamy 10 minut
+const MI={},przerwa={};
+async function komunikacja(root){
+  const{MIASTA,Miasto}=require('./miasta.js'),path=require('path'),dir=path.join(path.dirname(outPath),'m'),od=/od["']?\s*:\s*"(\d{8})"/.exec(fs.readFileSync(trainsPath,'utf8'))[1],lista=Object.keys(MIASTA).filter(k=>!(przerwa[k]>Date.now())),log=[];fs.mkdirSync(dir,{recursive:true});
+  await Promise.all(Array.from({length:5},async()=>{for(let k;k=lista.shift();)try{
+    const m=MI[k]||(MI[k]=new Miasto(root,k,Date.UTC(+od.slice(0,4),od.slice(4,6)-1,+od.slice(6)),pb)),{plik,n}=await m.pobierz(Date.now());fs.writeFileSync(path.join(dir,k+'.json'),JSON.stringify(plik));miasta[k]=Date.parse(plik.t);log.push(`${k} ${n.naMapie}/${n.naZywo}, opóźnione ${n.opoznione}`)
+  }catch(e){przerwa[k]=Date.now()+6e5;console.log(new Date().toISOString(),k,'błąd:',e.message,e.cause?e.cause.message:'')}}));
+  console.log('miasta:',log.join('; '));
+}
+
 // Praca ciągła: MINUTY=170 CO=3 WYSLIJ="polecenie" – co kilka minut sprawdza źródła i wysyła plik, gdy są nowe dane.
 // Błąd (np. plik ucięty w połowie) nie przerywa pracy: po 30 sekundach próbuje jeszcze raz. Źródła są od siebie niezależne.
 const STARE=6*6e4; // po tylu minutach bez nowych danych sięgamy po zapas
@@ -128,7 +138,8 @@ async function ciagle(src,table,min){
         if(!stan.p||Date.now()-Date.parse(stan.p.t)>STARE)try{console.log('główne źródło stoi, biorę zapasowe');biore(pociagi(await pobierzZapas(),src));ok++}catch(e){blad(e)}
       })(),
       (async()=>{try{const f=flixbusy(await pobierzFlix(),table);if(!stan.f||f.t!==stan.f.t){stan.f=f;nowe=true}ok++}catch(e){blad(e)}})()]);
-    if(nowe)try{zapisz();if(cmd)require('child_process').execSync(cmd,{stdio:'inherit',timeout:60000});nowe=false}catch(e){blad(e)}
+    const wyslij=()=>{if(nowe)try{zapisz();if(cmd)require('child_process').execSync(cmd,{stdio:'inherit',timeout:60000});nowe=false}catch(e){blad(e)}};if(!Object.keys(miasta).length)wyslij(); // pierwszy raz nie czekamy na miasta
+    if(process.env.MAPA)try{await komunikacja(process.env.MAPA);nowe=true}catch(e){blad(e)}wyslij();
     const wait=Math.max(1e3,t0+(zle?Math.min(co,3e4):co)-Date.now());if(Date.now()+wait>end)break;await new Promise(r=>setTimeout(r,wait));
   }
   if(!ok)throw new Error('Ani razu nie udało się pobrać danych');

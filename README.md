@@ -27,13 +27,15 @@ Na GitHub Pages: **Settings → Pages → Deploy from a branch → main, / (root
 
 Ulubione i przebyte trasy zapisują się w przeglądarce.
 
-## Opóźnienia pociągów i FlixBusa
+## Opóźnienia
 
 `narzedzia/opoznienia/pobierz.js` pobiera dane PKP PLK (Otwarte Dane Kolejowe, opracowanie [Mikołaj Kuranowski](https://mkuran.pl/gtfs/), CC BY 4.0), dopasowuje je do `trains.js` i zapisuje mały plik. Mapa odświeża go co 2 minuty, a danych starszych niż 90 minut nie używa. Główne źródło miewa przerwy, nawet godzinne; po 6 minutach bez nowych danych program bierze zapasowe (gtfs.kasznia.net). Gdy stoją oba, mapa podaje, z której godziny są dane.
 
 FlixBus ma osobne źródło (GTFS-Realtime, ODbL). Kursy rozpoznaje tabela `narzedzia/opoznienia/flixkursy.json`; po każdej zmianie `flixrj.js` trzeba ją zbudować od nowa skryptem `narzedzia/flix/kursy.py`.
 
-- **Lokalnie:** `mkdir -p live && node narzedzia/opoznienia/pobierz.js trains.js live/opoznienia.json`, potem otwórz mapę przez `http://localhost:8000`.
+Komunikacja miejska: `narzedzia/opoznienia/miasta.js` łączy dane na żywo przewoźników z rozkładem mapy po linii, położeniu przystanków i godzinie. Każde miasto to osobny plik `m/klucz.json`; mapa pobiera go dopiero, gdy pokazuje kurs z tego miasta. Próba jednego miasta: `node narzedzia/opoznienia/miasta.js . krakow`.
+
+- **Lokalnie:** `mkdir -p live && node narzedzia/opoznienia/pobierz.js trains.js live/opoznienia.json` (z miastami: przed `node` dopisz `MAPA=. MINUTY=1`), potem otwórz mapę przez `http://localhost:8000`.
 - **GitHub Pages:** plik przygotowuje `.github/workflows/opoznienia.yml` i zapisuje w gałęzi `live`. Jedno uruchomienie pracuje prawie 3 godziny i co 3 minuty sprawdza, czy są nowe dane; następne czeka w kolejce. Wymaga publicznego repozytorium. Zatrzymanie: **Actions → Opóźnienia pociągów → Disable workflow**.
 - **Mapa w Claude:** nie może pobierać danych z zewnątrz, więc opóźnień nie pokazuje.
 

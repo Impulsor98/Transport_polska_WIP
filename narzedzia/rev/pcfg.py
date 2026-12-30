@@ -46,7 +46,7 @@ PK={
  'bialystok':dict(name='Białystok',feeds=['bialystok']),
  'radom':dict(name='Radom',feeds=['radom']),
  'kielce':dict(name='Kielce',feeds=['kielce']),
- 'gdynia':dict(name='Gdynia',feeds=['gdynia_old'],okno=('20260608','20260621'),stary='z czerwca 2026'),
+ 'gdynia':dict(name='Gdynia',feeds=['gdynia']),
  'gorzow':dict(city='Gorzów Wielkopolski',feeds=['gorzow']),
  'elblag':dict(city='Elbląg',feeds=['elblag'],roads={'elblag':'elblag'}),
  'koszalin':dict(name='Koszalin',feeds=['koszalin'],roads={'koszalin':'koszalin'}),
