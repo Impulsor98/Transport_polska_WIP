@@ -1267,7 +1267,6 @@ function connCard(){
   const R=route.result;
   const low=cheapest();let h='<div class="opts">'+route.opts.map(o=>`<button data-opt="${o.key}" aria-pressed="${o===R}"><strong>${hm(o.dep)} – ${hm(o.arr)}</strong><span>${dayName(o.dep)?'odjazd '+dayName(o.dep)+', ':dayName(o.arr)?'przyjazd '+dayName(o.arr)+', ':''}${minText(o.min)}, ${changesText(o.changes)}, ${kmText(o.km)} km</span>${o.price?`<em>${priceLine(o)}</em>`:''}${optLines(o)}<small>${tagNames(o).filter(n=>n!=='Najtańsza').map(n=>`<i${tagCls[n]?` class="${tagCls[n]}"`:''}>${n}</i>`).join('')}${low.on(o)?`<i>Najtańsza</i>`:''}</small></button>`).join('')+'</div><div class="act"><button data-early="1">Wcześniejszy odjazd</button><button data-later="1">Późniejszy odjazd</button></div>';
   if(route.late)h+=`<p class="warn">${route.by?'Nie ma już wcześniejszego połączenia.':'W ciągu poprzedniej doby nie ma wcześniejszego połączenia.'}</p>`;else if(R.dep<nowMin())h+='<p class="warn">Ten odjazd już był.</p>';route.late=false;
-  if(!low.all&&route.opts.some(o=>low.on(o)))h+='<p>Najtańsza z tras, których ceny znamy.</p>';
   if(low.promo)h+=`<p>Z tanim biletem Promo mniej może kosztować „${optName(low.promo)}”: od ${zl(Math.floor(low.promo.price.p[0]))} zł.</p>`;
   if(route.nobus)h+='<p class="warn">Nie udało się wczytać części autobusów, więc trasa ich nie uwzględnia.</p>';
   h+=priceBox(R)+`<p>${optText(R)}</p>`;
