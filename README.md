@@ -9,7 +9,7 @@ Interaktywna mapa pasażerskich linii kolejowych, metra, tramwajów, autobusów 
 - orientacyjne ceny biletów
 - „Dokąd dojadę”: zasięg podróży w wybranym czasie
 - pociągi na żywo według rozkładu
-- opóźnienia i odwołania pociągów przy odjazdach i na trasie (patrz niżej)
+- opóźnienia i odwołania pociągów oraz FlixBusa przy odjazdach i na trasie (patrz niżej)
 - ulubione trasy, przebyte trasy, kilometry i odznaki
 - jasne i ciemne tło oraz prosta mapa bez krajobrazu
 
@@ -27,9 +27,11 @@ Na GitHub Pages: **Settings → Pages → Deploy from a branch → main, / (root
 
 Ulubione i przebyte trasy zapisują się w przeglądarce.
 
-## Opóźnienia pociągów
+## Opóźnienia pociągów i FlixBusa
 
 `narzedzia/opoznienia/pobierz.js` pobiera dane PKP PLK (Otwarte Dane Kolejowe, opracowanie [Mikołaj Kuranowski](https://mkuran.pl/gtfs/), CC BY 4.0), dopasowuje je do `trains.js` i zapisuje mały plik. Mapa odświeża go co 2 minuty, a danych starszych niż 90 minut nie używa. Źródło miewa przerwy, nawet godzinne; wtedy mapa podaje, z której godziny są dane.
+
+FlixBus ma osobne źródło (GTFS-Realtime, ODbL). Kursy rozpoznaje tabela `narzedzia/opoznienia/flixkursy.json`; po każdej zmianie `flixrj.js` trzeba ją zbudować od nowa skryptem `narzedzia/flix/kursy.py`.
 
 - **Lokalnie:** `mkdir -p live && node narzedzia/opoznienia/pobierz.js trains.js live/opoznienia.json`, potem otwórz mapę przez `http://localhost:8000`.
 - **GitHub Pages:** plik przygotowuje `.github/workflows/opoznienia.yml` i zapisuje w gałęzi `live`. Jedno uruchomienie pracuje prawie 3 godziny i co 3 minuty sprawdza, czy są nowe dane; następne czeka w kolejce. Wymaga publicznego repozytorium. Zatrzymanie: **Actions → Opóźnienia pociągów → Disable workflow**.

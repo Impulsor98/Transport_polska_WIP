@@ -1,9 +1,11 @@
 // Opóźnienia pociągów: pobiera dane na żywo, porównuje z rozkładem mapy (trains.js) i zapisuje mały plik dla przeglądarki.
 // Źródło: PKP PLK, Otwarte Dane Kolejowe; opracowanie Mikołaj Kuranowski (mkuran.pl/gtfs), CC BY 4.0.
-// Użycie: node pobierz.js trains.js wynik.json [plik-z-danymi.json]
+// FlixBus: FlixMobility Tech GmbH, GTFS-Realtime, licencja ODbL (transport.data.gouv.fr). Kursy rozpoznaje tabela flixkursy.json (narzedzia/flix/kursy.py).
+// Użycie: node pobierz.js trains.js wynik.json [plik-pociągów.json [plik-flixbusa.pb]]
 const fs=require('fs');
 const URL_='https://mkuran.pl/gtfs/polish_trains/updates.json';
-const [,,trainsPath,outPath,localPath]=process.argv;
+const FLIX_='https://global.api.flixbus.com/gis/v1/gtfs-rt/flavour/generic/region/eu/agency/bus_train/trip-update';
+const [,,trainsPath,outPath,localPath,localFlix]=process.argv;
 const dayMs=864e5,isoDay=s=>s.replace(/-/g,'');
 // godzina "2026-12-30T12:05:30+01:00" jako minuty od północy dnia kursu, według czasu lokalnego z zapisu
 const localMin=(t,date)=>(Date.parse(t.slice(0,19)+'Z')-Date.parse(date+'T00:00:00Z'))/6e4;
@@ -39,36 +41,66 @@ function convert(live,src){
     const best=fit.map(r=>[r,late(r)]).sort((a,b)=>bad(a[1])-bad(b[1]))[0],l=best[1];
     if(l.filter(x=>x<-10).length>l.length/4){n.inneStacje++;continue} // to nie ten sam kurs
     n.dopasowane++;const v=[];let last=0;l.forEach((x,i)=>{x=Math.max(0,x);if(x<2)x=0;if(x!==last){v.push(i,x);last=x}}); // tylko miejsca, w których opóźnienie się zmienia
-    if(v.length){out[best[0].key]=v;n.opoznione++}
+    if(v.length)n.opoznione++;out[best[0].key]=v; // pusta lista = pociąg jedzie o czasie; brak wpisu = brak danych
   }
   return{plik:{v:1,t:new Date(live.timestamp).toISOString(),d},n};
+}
+
+// GTFS-Realtime (protobuf) bez bibliotek: numer pola -> lista wartości
+function pb(b){
+  const o={};let s=0,c;const vi=()=>{let v=0,k=1;do{if(s>=b.length)throw new Error('Ucięty plik FlixBusa');c=b[s++];v+=(c&127)*k;k*=128}while(c&128);return v>=2**63?v-2**64:v};
+  while(s<b.length){const t=vi(),f=Math.floor(t/8),w=t&7;let v;if(w===0)v=vi();else if(w===2){const n=vi();if(s+n>b.length)throw new Error('Ucięty plik FlixBusa');v=b.subarray(s,s+=n)}else if(w===5)s+=4;else if(w===1)s+=8;else throw new Error('Nieznany format danych FlixBusa');(o[f]=o[f]||[]).push(v)}
+  return o;
+}
+const maxInt=2**31;
+// opóźnienia FlixBusa: "linia|odjazd|czas jazdy" -> jak przy pociągach
+function convertFlix(buf,table){
+  const F=pb(buf),ts=pb(F[1][0])[3][0]*1e3,d={},n={wszystkie:(F[2]||[]).length,naMapie:0,opoznione:0,odwolane:0};if(!ts)throw new Error('Nieznany format danych FlixBusa');
+  for(const e of F[2]||[]){
+    const E=pb(e);if(!E[3])continue;const U=pb(E[3][0]),T=pb(U[1][0]),hit=T[1]&&table[T[1][0].toString()];if(!hit||!T[3])continue;
+    const[key,shift,pos]=hit,[,st,dur]=key.split('|').map(Number),s=T[3][0].toString();let day=Date.UTC(+s.slice(0,4),s.slice(4,6)-1,+s.slice(6));
+    if(day-ts>180*dayMs)day=Date.UTC(+s.slice(0,4)-1,s.slice(4,6)-1,+s.slice(6)); // FlixBus podaje w ostatnich dniach grudnia rok następny
+    day+=shift*dayMs;const end=day-36e5+(st+dur)*6e4,D=isoDay(new Date(day).toISOString().slice(0,10)); // przybliżenie: czas zimowy
+    if((T[4]||[0])[0]===3){n.naMapie++;n.odwolane++;(d[D]=d[D]||{})[key]='x';continue}
+    const by=new Map((U[2]||[]).map(x=>{const q=pb(x),v=a=>{if(!a)return null;const o=pb(a[0])[1];return o?Math.floor((o[0]>maxInt?o[0]-2**32:o[0])/60):null};return[q[1]?q[1][0]:null,[v(q[2]),v(q[3])]]}));
+    const l=[];let b=0;pos.forEach((p,i)=>{const[a,c]=by.get(p+1)||[null,null];if(i)l.push(b=a??c??b);if(i<pos.length-1)l.push(b=c??a??b)});
+    if(end+Math.max(0,b)*6e4<ts-18e5)continue; // autobus już dojechał
+    n.naMapie++;const v=[];let last=0;l.forEach((x,i)=>{x=Math.max(0,x);if(x<2)x=0;if(x!==last){v.push(i,x);last=x}});
+    if(v.length){(d[D]=d[D]||{})[key]=v;n.opoznione++}
+  }
+  return{plik:{t:new Date(ts).toISOString(),d},n};
 }
 
 async function pobierz(tag){
   const r=await fetch(URL_,{headers:tag?{'If-None-Match':tag}:{},signal:AbortSignal.timeout(60000)});if(r.status===304)return{tag};if(!r.ok)throw new Error('Serwer danych odpowiedział '+r.status);
   return{live:await r.json(),tag:r.headers.get('etag')};
 }
-function zapisz(live,src,outPath){
+async function pobierzFlix(){const r=await fetch(FLIX_,{signal:AbortSignal.timeout(60000)});if(!r.ok)throw new Error('Serwer FlixBusa odpowiedział '+r.status);return Buffer.from(await r.arrayBuffer())}
+function pociagi(live,src){
   if(!Array.isArray(live.trip_updates)||!live.timestamp)throw new Error('Nieznany format danych');
   const{plik,n}=convert(live,src);
   if(n.wszystkie>200&&n.dopasowane<n.wszystkie*.5)throw new Error('Za mało dopasowanych pociągów, rozkład mapy jest pewnie nieaktualny: '+JSON.stringify(n));
-  fs.writeFileSync(outPath,JSON.stringify(plik));console.log('stan na',plik.t,JSON.stringify(n),fs.statSync(outPath).size,'B');return plik.t;
+  console.log('pociągi, stan na',plik.t,JSON.stringify(n));return plik;
 }
-// Praca ciągła: MINUTY=170 CO=3 WYSLIJ="polecenie" – co kilka minut sprawdza źródło i wysyła plik, gdy są nowe dane.
-// Błąd (np. plik ucięty w połowie) nie przerywa pracy: po 30 sekundach próbuje jeszcze raz.
-async function ciagle(src,min){
-  const co=(+process.env.CO||3)*6e4,end=Date.now()+min*6e4,cmd=process.env.WYSLIJ;let tag=null,was='',ok=0;
+const flixbusy=(buf,table)=>{const{plik,n}=convertFlix(buf,table);console.log('FlixBus, stan na',plik.t,JSON.stringify(n));return plik};
+const stan={p:null,f:null},zapisz=()=>fs.writeFileSync(outPath,JSON.stringify({v:1,...stan.p,...(stan.f?{f:stan.f}:{})}));
+// Praca ciągła: MINUTY=170 CO=3 WYSLIJ="polecenie" – co kilka minut sprawdza źródła i wysyła plik, gdy są nowe dane.
+// Błąd (np. plik ucięty w połowie) nie przerywa pracy: po 30 sekundach próbuje jeszcze raz. Źródła są od siebie niezależne.
+async function ciagle(src,table,min){
+  const co=(+process.env.CO||3)*6e4,end=Date.now()+min*6e4,cmd=process.env.WYSLIJ;let tag=null,ok=0,nowe=false;
   for(;;){
-    const t0=Date.now();let zle=0;
-    try{const q=await pobierz(tag);if(q.live){const t=zapisz(q.live,src,outPath);if(t!==was){if(cmd)require('child_process').execSync(cmd,{stdio:'inherit',timeout:60000});was=t}}else console.log(new Date().toISOString(),'bez zmian');tag=q.tag;ok++}
-    catch(e){tag=null;zle=1;console.log(new Date().toISOString(),'błąd:',e.message)}
+    const t0=Date.now();let zle=0;const blad=e=>{zle=1;console.log(new Date().toISOString(),'błąd:',e.message)};
+    await Promise.all([
+      (async()=>{try{const q=await pobierz(tag);if(q.live){const p=pociagi(q.live,src);if(!stan.p||p.t!==stan.p.t){stan.p=p;nowe=true}}tag=q.tag;ok++}catch(e){tag=null;blad(e)}})(),
+      (async()=>{try{const f=flixbusy(await pobierzFlix(),table);if(!stan.f||f.t!==stan.f.t){stan.f=f;nowe=true}ok++}catch(e){blad(e)}})()]);
+    if(nowe)try{zapisz();if(cmd)require('child_process').execSync(cmd,{stdio:'inherit',timeout:60000});nowe=false}catch(e){blad(e)}
     const wait=Math.max(1e3,t0+(zle?Math.min(co,3e4):co)-Date.now());if(Date.now()+wait>end)break;await new Promise(r=>setTimeout(r,wait));
   }
   if(!ok)throw new Error('Ani razu nie udało się pobrać danych');
 }
 async function main(){
-  const src=fs.readFileSync(trainsPath,'utf8'),min=+process.env.MINUTY||0;if(min)return ciagle(src,min);
-  zapisz(localPath?JSON.parse(fs.readFileSync(localPath,'utf8')):(await pobierz()).live,src,outPath);
+  const src=fs.readFileSync(trainsPath,'utf8'),table=JSON.parse(fs.readFileSync(require('path').join(__dirname,'flixkursy.json'),'utf8')),min=+process.env.MINUTY||0;if(min)return ciagle(src,table,min);
+  stan.p=pociagi(localPath?JSON.parse(fs.readFileSync(localPath,'utf8')):(await pobierz()).live,src);stan.f=flixbusy(localFlix?fs.readFileSync(localFlix):await pobierzFlix(),table);zapisz();
 }
 if(require.main===module)main().catch(e=>{console.error(e.message);process.exit(1)});
-module.exports={convert};
+module.exports={convert,convertFlix};
