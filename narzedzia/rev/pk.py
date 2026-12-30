@@ -17,6 +17,15 @@ def wst(f,n): # drobiazgi pojedynczych miast: numery słupków, numery dróg, �
         n=re.sub(r'\s*/[^/]*/|\s*/do .*$|\s*\((końcowy|do Rakowa)\)$|\s*II$','',n).strip(' .');n=re.sub(r'\s+\d\d$','',n).strip(' .');n=re.sub(r'\s*-?\s*(koniec|pętla)$','',n)
         for x,y in(('Aleje ','Al. '),('Armii Kraj.','Armii Krajowej'),('A.Krajowej','Armii Krajowej'),('Woj.Polskiego','Wojska Polskiego'),('W.Polskiego','Wojska Polskiego'),('Dworzec kolejowy','Dworzec Kolejowy'),('Pl. ','Plac '),('Żródlana','Źródlana'),('Rakowska Szpital','Rakowska - Szpital'),('Michałowska Rolnicza','Michałowska - Rolnicza'),('Jeziorna Regatowa','Jeziorna - Regatowa')):n=n.replace(x,y)
         n=re.sub(r'Krak(\.|owskie) Przedm(ieście)?\.?$','Krakowskie Przedmieście',re.sub(r'\b(Al|Os)\.(?=\S)',r'\1. ',n));n=re.sub(r'Armii Krajowejowej','Armii Krajowej',n);n=re.sub(r'(?<!800)\s*-\s*(\w)',lambda m:' - '+m[1].upper(),n)
+    if f=='grudziadz': n=n.replace(' / ','/').replace('al. 23','Aleja 23');n={'Tarpno':'Pętla Tarpno','Rządz':'Pętla Rządz'}.get(n,n)
+    if f=='nowysacz':
+        n=re.sub(r'\s+',' ',n).strip();n=re.sub(r'\s*-?\s*przyst\. ?końcowy$|\s+st\. ?\d+$','',n);n=re.sub(r'\s*-?\s*(pętla|Pętla|końcowy)$','',n)
+        for x,y in(('Dw. Aut. MPK','Bulwar Narwiku - Dw. MPK'),('Dw. MPK','Dworzec MPK'),('Dw. PKP','Dworzec PKP'),('Oś. zdrowia','Ośrodek Zdrowia'),('Oś.zdrowia','Ośrodek Zdrowia'),('Kościoł','Kościół'),('Wiełogłowy','Wielogłowy'),('Oś. ','Os. '),('os.G','os. G'),('ul.','ul. '),('ul  ','ul. '),('ul Gaj','ul. Gaj'),(' II(',' II ('),('Rejtana-Śn','Rejtana - Śn'),('Nawojowska-Gr','Nawojowska - Gr'),('ośrodek Jord','Ośrodek Jord'),('Aleja ','Al. ')):n=n.replace(x,y)
+        n=re.sub(r'(?<=- )([a-ząćęłńóśźż])(?!l\.|s\.|oło)',lambda m:m[1].upper(),re.sub(r'\s+',' ',n)).strip(' -')
+    if f=='przemysl':
+        n=re.sub(r'\s*-\s*kier\..*$|\s*-?\s*KOŃCOWY$|\s*\bN/Ż\b|\s*-?\s*końcowy$|\s+-\s+Przemyśl/Wapowce$','',n);n=re.sub(r'\s*-?\s*PĘTLA$','',n);n=re.sub(r'\s*-\s*',' - ',n);n=re.sub(r'(OS\.|PL\.)(?=\S)',r'\1 ',n);n=re.sub(r'\s+',' ',n).strip(' -').replace('PASTURA','PASTEURA').replace('OPALINSKIEGO','OPALIŃSKIEGO').replace('3 - GO','3-GO').replace('29 - GO','29-GO').replace('WYB. ','WYBRZEŻE ').replace('BOH. ','BOHATERÓW ').replace('SKR','SKRZYŻOWANIE') if not n.startswith('KUŃKOWCE') else re.sub(r'\s*-\s*kier\..*$','',n)
+        n=' '.join(w if w in('II','III','I','MZK','DPS','PKS','PKP','WOP','PPRD','LO','PGK','WORD','ZOL','PANS','PWSW','PWIK','AWP','TBS','S.A.','N/Ż') else w.lower() if w in('OS.','PL.') else w.capitalize() for w in n.split());n=re.sub(r'(?<=[-/.])[a-ząćęłńóśźż]',lambda m:m[0].upper(),n).replace('-Go','-go').replace("Mcdonald's","McDonald's")
+        n=n.replace('pl. ','Pl. ').replace('os. ','Os. ')
     if f=='stargard':
         if n.startswith('ZCP'):return 'Centrum Przesiadkowe ZCP'
         n=re.sub(r'\s+NŻ$|\b0\d\b|\b1\d\b(?! POŁ)','',n);n=re.sub(r'\s*-?\s*(KOŃCOWY|POCZĄTKOWY|TYMCZASOWY)$','',n);n=re.sub(r'(\s*-\s*)+',' - ',re.sub(r'\s+',' ',n)).strip(' -')

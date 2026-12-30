@@ -1,0 +1,10 @@
+// płynność pociągów przy 60×: odstępy między klatkami i czas pracy. node zywo.js [katalog] [spowolnienie]
+const {chromium}=require('playwright'),fs=require('fs');const D=process.argv[2]||'/home/user/mapa-kolejowa',R=+process.argv[3]||4;
+(async()=>{let s=fs.readFileSync(D+'/app.js','utf8').replace("const choose=(l,key)=>","self.__v=(z,n)=>{const s=ST.find(s=>s[0]===n);k=z;tx=W/2-s[1]*k;ty=H/2-s[2]*k;ask()};\nconst choose=(l,key)=>").replace("function drawLive(){","function drawLive(){(self.__f||(self.__f=[])).push(performance.now());");
+for(const f of['draw','liveInfo','liveList','drawLive_'])s=s.replace(new RegExp('function '+f+'\\('),m=>`function ${f}(...a){const t0=performance.now(),r=${f}_0(...a);const o=self.__c||(self.__c={});(o['${f}']||(o['${f}']=[])).push(performance.now()-t0);return r}\nfunction ${f}_0(`);
+const b=await chromium.launch(),p=await b.newPage({viewport:{width:1280,height:800}});p.on('pageerror',e=>console.log('ERR',e.stack.slice(0,300)));await p.route('**/app.js',r=>r.fulfill({body:s,contentType:'text/javascript'}));
+await p.goto('file://'+D+'/index.html');await p.waitForTimeout(2500);await p.click('#go-live');await p.waitForTimeout(2500);await p.evaluate(()=>{const r=document.getElementById('lh');r.value=960;r.dispatchEvent(new Event('input'))});await p.click('#l60');
+const c=await p.context().newCDPSession(p);await c.send('Emulation.setCPUThrottlingRate',{rate:R});
+for(const[z,n]of[[1.6,'Kutno'],[6,'Warszawa Centralna'],[30,'Katowice']]){await p.evaluate(([z,n])=>__v(z,n),[z,n]);await p.waitForTimeout(2500);await p.evaluate(()=>{__f=[];__c={}});await p.waitForTimeout(5000);const[f,o]=await p.evaluate(()=>[__f,__c]);const d=f.slice(1).map((x,i)=>x-f[i]).sort((a,b)=>b-a);
+console.log('k='+z,n,'klatek/s',(f.length/5).toFixed(1),'odstęp mediana',Math.round(d[d.length>>1]),'najgorsze',d.slice(0,6).map(Math.round).join(),Object.entries(o).map(([k,v])=>`${k}: ${v.length}× śr ${(v.reduce((a,x)=>a+x,0)/v.length).toFixed(1)} max ${Math.max(...v).toFixed(0)}`).join(' | '))}
+if(process.argv[4])await p.screenshot({path:process.argv[4]});await b.close()})()

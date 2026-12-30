@@ -456,7 +456,7 @@ function draw(){
     if(ring.has(i)){c.globalAlpha=1;c.beginPath();c.arc(x,y,r+5,0,7);c.strokeStyle='#dc241f';c.lineWidth=3;c.stroke()}
     pts[j][3]=r;
   }
-  if(live)drawLive();else if(sel&&sel.type==='rel'&&sel.tr){const p=livePos(sel.tr,secNow());if(p){c.globalAlpha=1;trainMark(sel.tr,p,X(p[0]),Y(p[1]),true,-1)}}
+  if(live)drawLive();else hideLive();if(!live&&sel&&sel.type==='rel'&&sel.tr){const p=livePos(sel.tr,secNow());if(p){c.globalAlpha=1;trainMark(sel.tr,p,X(p[0]),Y(p[1]),true,-1)}}
   labels=[];const named=pts.filter(q=>labA[q[0]]>0),snap=busy()?v=>v:v=>Math.round(v*dpr)/dpr;freshSprites();
   for(let j=named.length-1;j>=0;j--){
     const[i,x,y,r]=named[j],s=sprite(i);
@@ -631,6 +631,8 @@ function upFrom(){
 }
 // ze stacji klikniętej przy otwartej trasie: ta sama trasa, przewinięcie i widok mapy
 function backToRoute(){const v=route.view;route.view=null;showRoute(!v);if(v){$('card').scrollTop=v.y;fly(...v.cam)}}
+// inny wariant trasy: jeśli nie mieści się na ekranie, pokaż go w całości
+function relFit(){const b=sel.hl.legs[0].parts.map(p=>p.box),f=[Math.min(...b.map(q=>q[0])),Math.min(...b.map(q=>q[1])),Math.max(...b.map(q=>q[2])),Math.max(...b.map(q=>q[3]))],[l,t,rr,m]=room();if(X(f[0])<l||X(f[2])>W-rr||Y(f[1])<t||Y(f[3])>H-m)frame(f)}
 function goUp(){const u=sel.up;if(!u)return;open(u);$('card').scrollTop=u.scroll;fly(...u.cam);const b=document.querySelector('#card .back')||$('x');if(b)b.focus({preventScroll:true})}
 const again=()=>{const s=$('card').scrollTop;open(sel);$('card').scrollTop=s}; // odśwież kartę bez przewijania
 $('card').addEventListener('click',e=>{
@@ -645,7 +647,7 @@ $('card').addEventListener('click',e=>{
   else if(d.rel){const back=sel.type==='station'?{up:sel.up,all:sel.all,more:sel.more,kind:sel.kind,ag:sel.ag,scroll:$('card').scrollTop,cam:[k,(W/2-tx)/k,(H/2-ty)/k]}:null;open({type:'rel',id:+d.of,key:d.rel,t:d.t?+d.t:null,to:d.end?+d.end:null,back});const b=sel.hl.legs[0].parts.map(p=>p.box);frame([Math.min(...b.map(q=>q[0])),Math.min(...b.map(q=>q[1])),Math.max(...b.map(q=>q[2])),Math.max(...b.map(q=>q[3]))])}
   else if(d.home){const f=sel.back||{};open({type:'station',id:+d.home,up:f.up,all:f.all,more:f.more,kind:f.kind,ag:f.ag});$('card').scrollTop=f.scroll||0;const i=+d.home,s=ST[i],q=f.cam;if(q&&Math.abs(s[1]-q[1])*q[0]<W/2&&Math.abs(s[2]-q[2])*q[0]<H/2)fly(...q);else fly(stZoom(i),s[1],s[2])}
   else if(d.kind!=null){sel.kind=d.kind;if(sel.ag!=null&&!relations(sel.id).some(x=>passes(sel,x.runs[0])))sel.ag=null;again();const f=document.querySelector(`[data-kind="${d.kind}"]`);if(f)f.focus()}
-  else if(d.pick){sel.t=+d.pick;sel.to=+d.end;again()}
+  else if(d.pick){const w=sel.hlOf;sel.t=+d.pick;sel.to=+d.end;again();if(sel.hlOf!==w)relFit()}
   else if(d.more){sel.more=true;again()}
   else if(d.next){route.at=route.next.at;route.opt='fast';showRoute(true)}
   else if(d.early||d.later){if(d.early){const o=earlier();route.opt=route.result.key;if(o){route.at=route.by?o.arr:o.dep;if(!route.by){const l=options(route.stops,o.dep),q=l&&(choose(l,route.opt)||l[0]);if(!q||q.dep!==o.dep)route.at=o.seek}}else route.late=true}else{const R=route.result;route.opt=R.key;if(route.by){const l=options(route.stops,R.dep+1,R.key,false),o=l&&(choose(l,R.key)||l[0]);if(o)route.at=Math.max(o.arr,R.arr+1)}else route.at=R.dep+1}showRoute(false);const g=$('card').querySelector(d.early?'[data-early]':'[data-later]');if(g)g.focus()}
@@ -1117,8 +1119,10 @@ function options(st,from,only,by=route.by){
   // Oszczędna: gdy najszybsza korzysta z EIP lub EIC. Bez nich, bez EC (bywa w cenie EIC) i bez przewoźników, których cen nie znamy; musi wychodzić taniej.
   if(fast.prem&&want('eco')||only==='eco'){const o=by?mkBy('eco',{noprem:true}):make('eco',(a,b,t,stay)=>scan(a,b,t,{stay:cont(stay,r=>!r.dear),noprem:true}));if(o){const p=priceOf(o),q=priceOf(fast);if(only||!(p&&p.p&&q&&q.p)||p.p[1]<q.p[1]-.5)add(o)}}
   if(fast.ex&&want('regio')){const regio=by?mkBy('regio',{regio:true},{board:10}):make('regio',(a,b,t,stay)=>scan(a,b,t,{stay:cont(stay,r=>!r.ex),regio:true,board:10}));add(regio);route.noRegio=!regio}
+  // propozycja dodatkowa nie może zawracać: miejsce przesiadki leży wyraźnie dalej od celu niż poprzednie, a na miejscu jesteśmy później
+  const back=o=>o.arr>fast.arr+30&&o.legs.some(q=>{const R=q.parts.filter(g=>g.r);let m=1e9;return R.some((g,n)=>{const d=gap(g.stops[0][0],q.b),z=d>m+25;m=Math.min(m,d);return n&&z})});
   // gdy nic nie prowadzi FlixBusem, sprawdzamy jeszcze autobus razem z pociągami regionalnymi
-  if(fast.ex&&want('flix')&&!l.some(o=>o.fx)){const o=by?mkBy('flix',{onlyfx:true}):make('flix',(a,b,t,stay)=>scan(a,b,t,{stay:cont(stay,r=>!r.ex),onlyfx:true,until:t+Math.max(420,fast.min*3)}));if(o&&o.fx&&(!by||o.dep>=fast.dep-Math.max(420,fast.min*3)))add(o)}
+  if(fast.ex&&want('flix')&&!l.some(o=>o.fx)){const o=by?mkBy('flix',{onlyfx:true}):make('flix',(a,b,t,stay)=>scan(a,b,t,{stay:cont(stay,r=>!r.ex),onlyfx:true,until:t+Math.max(420,fast.min*3)}));if(o&&o.fx&&(only||!back(o)&&o.min<=fast.min*2)&&(!by||o.dep>=fast.dep-Math.max(420,fast.min*3)))add(o)}
   // Mało kilometrów dalekobieżnymi i najwyżej 40% czasu jazdy później (od 30 do 90 minut). Pokazujemy, tylko gdy cennik potwierdza, że wychodzi najtaniej.
   let low=null;if(fast.ex&&want('cheap')){const cap=fast.arr+Math.max(30,Math.min(90,fast.min*.4));low=by?mkBy('cheap',{},{pen:1,board:20,back:cap-fast.arr}):make('cheap',(a,b,t,stay,i)=>scan(a,b,t,{stay,pen:1,board:20,until:i===st.length-1?cap:lim(i)+(cap-fast.arr)*i/(st.length-1)}))}
   // Po mieście: druga droga innym środkiem transportu, najwyżej 7 minut dłuższa i najwyżej 7 minut później na miejscu
@@ -1136,7 +1140,7 @@ function options(st,from,only,by=route.by){
     if(best){const q=l.find(p=>same(p,best)&&p.changes===best.changes);if(q&&q!==fast)q.skip=best.skip;if(q!==fast)add(best)}
   }
   for(const o of l)o.price=priceOf(o);
-  if(low){low.price=priceOf(low);const hi=o=>o.price&&o.price.p?o.price.p[1]:Infinity;if(only||hi(low)<Math.min(...l.map(hi))-.5&&hi(low)<Infinity&&!l.some(o=>same(o,low)))l.push(low)}
+  if(low){low.price=priceOf(low);const hi=o=>o.price&&o.price.p?o.price.p[1]:Infinity;if(only||hi(low)<Math.min(...l.map(hi))-.5&&hi(low)<Infinity&&!back(low)&&!l.some(o=>same(o,low)))l.push(low)}
   if(!only&&l.length>1&&!l.some(o=>o.key==='few'||o.tags.includes('few'))){const m=Math.min(...l.map(o=>o.changes));if(l.some(o=>o.changes>m)){const q=l.find(o=>o.changes===m);q.tags.push('few')}}
   return l;
 }
@@ -1150,13 +1154,12 @@ function earlier(){
   }
   route.noRegio=no;return hit;
 }
-const OPT={fast:'Najszybsza',few:'Najmniej przesiadek',eco:'Oszczędna',regio:'Bez IC',rail:'Bez FlixBusa',flix:'FlixBusem',cheap:'Najtańsza'};
+const OPT={fast:'Najszybsza',few:'Najmniej przesiadek',eco:'Oszczędna',regio:'Bez IC',cheap:'Najtańsza'};
 function optText(R){
   const fast=route.opts[0],l=[],is=k=>R.tags.includes(k),late=route.by?R.dep<fast.dep?`Wyjeżdżasz ${minText(fast.dep-R.dep)} wcześniej niż w pierwszej propozycji.`:'':R.arr>fast.arr?`Na miejscu ${minText(R.arr-fast.arr)} później niż w pierwszej propozycji.`:'';
   if(is('eco'))l.push('Bez droższych pociągów: EIP, EIC i EC.');
-  if(is('regio'))l.push('Bez IC, TLK, EIC, EIP, EC, Leo Express, RegioJet i FlixBusa.');
-  if(is('flix'))l.push('Bez pociągów dalekobieżnych, za to FlixBusem.');
-  if(is('rail'))l.push('Najszybsze połączenie bez FlixBusa.');
+  if(is('regio')&&anyIC())l.push('Bez IC, TLK, EIC, EIP, EC, Leo Express i RegioJet.');
+  if(is('flix'))l.push('FlixBusem zamiast pociągów dalekobieżnych.');
   if(is('cheap'))l.push(R.ex?`Pociągami dalekobieżnymi jedziesz ${kmText(R.ex)} km zamiast ${kmText(fast.ex)} km, resztę regionalnymi.`:'Cała trasa bez pociągów dalekobieżnych.');
   if(R!==fast){if(late)l.push(late)}
   else if(!fast.ex)l.push(R.legs.every(q=>q.parts.every(g=>!g.r||tramG(g.g)))?'Cała trasa '+(R.legs.some(q=>q.parts.some(g=>g.r&&busG(g.g)))?R.legs.some(q=>q.parts.some(g=>g.r&&g.col===PKSC))?R.legs.every(q=>q.parts.every(g=>!g.r||busG(g.g)))?'autobusem.':'autobusami i tramwajem.':'komunikacją miejską.':'tramwajem.'):'Ta trasa nie korzysta z pociągów dalekobieżnych.');
@@ -1264,8 +1267,12 @@ function cheapest(){
   return{on:o=>low.includes(o)&&low.length<l.length,all:k.length===l.length,promo};
 }
 // przy „Przyjazd o” pierwsza propozycja to najpóźniejszy wyjazd; „Najszybsza” należy się najkrótszej podróży
-const pksOf=o=>o.legs.some(q=>q.parts.some(g=>g.r&&g.col===PKSC))?['PKS']:[],tagNames=o=>{if(!route.opts)return[...o.tags.map(k=>OPT[k]),...pksOf(o)];const q=route.opts.reduce((x,y)=>y.min<x.min?y:x);const e=route.opts.reduce((x,y)=>(route.by?y.dep>x.dep:y.arr<x.arr)?y:x);return[...(q===o?['Najszybsza']:o===e?[route.by?'Najpóźniejszy wyjazd':'Wcześniej']:[]),...o.tags.flatMap(k=>k==='fast'?[]:k==='alt'||k==='few'?[]:[OPT[k]]),...pksOf(o),...(!o.changes?['Bezpośrednio']:route.opts.every(x=>x.changes>=o.changes)&&route.opts.some(x=>x.changes>o.changes)?[OPT.few]:[])]};
-const tagCls={'Bezpośrednio':'dir','Oszczędna':'eco','Najmniej przesiadek':'few',FlixBusem:'flx',PKS:'pks'};
+const pksOf=o=>o.legs.some(q=>q.parts.some(g=>g.r&&g.col===PKSC))?['PKS']:[],fxOf=o=>o.fx?['FlixBus']:[],
+  // „Bez IC” mówi coś tylko wtedy, gdy inna propozycja jedzie takim pociągiem
+withIC=o=>o.legs.some(q=>q.parts.some(g=>g.r&&g.r.ex&&!g.r.fx)),anyIC=()=>!route.opts||route.opts.some(withIC),
+  noTag=k=>k==='regio'&&!anyIC()||!OPT[k]?[]:[OPT[k]],
+  tagNames=o=>{if(!route.opts)return[...o.tags.flatMap(k=>OPT[k]||[]),...fxOf(o),...pksOf(o)];const q=route.opts.reduce((x,y)=>y.min<x.min?y:x);const e=route.opts.reduce((x,y)=>(route.by?y.dep>x.dep:y.arr<x.arr)?y:x);return[...(q===o?['Najszybsza']:o===e?[route.by?'Najpóźniejszy wyjazd':'Wcześniej']:[]),...o.tags.flatMap(k=>k==='fast'?[]:k==='alt'||k==='few'?[]:noTag(k)),...fxOf(o),...pksOf(o),...(!o.changes?['Bezpośrednio']:route.opts.every(x=>x.changes>=o.changes)&&route.opts.some(x=>x.changes>o.changes)?[OPT.few]:[])]};
+const tagCls={'Bezpośrednio':'dir','Oszczędna':'eco','Najmniej przesiadek':'few',FlixBus:'flx',PKS:'pks'};
 const lineOf=g=>g.g[1]||T.ag[g.g[0]][0],optLines=o=>`<span class="lns">${o.legs.flatMap(q=>q.parts.filter(g=>g.r&&!g.stay).map(g=>pill(lineOf(g),g.col)+opoTag(opoTop(g)))).join('')}</span>`;
 const optName=o=>!tagNames(o).length?o.legs.flatMap(q=>q.parts.filter(g=>g.r).map(lineOf)).join(', '):tagNames(o).map((n,i)=>i&&n!=='PKS'&&!n.startsWith('Flix')?n[0].toLowerCase()+n.slice(1):n).join(' i ');
 const priceLine=o=>o.price&&o.price.p?(o.price.p[1]-o.price.p[0]<.01?'ok. ':'')+zlRange(o.price.p):o.price&&o.price.part?(o.price.part[1]-o.price.part[0]<.01?'ok. ':'')+zlRange(o.price.part)+' + bus':'cena nieznana';
@@ -1437,8 +1444,9 @@ function relWay(){const w=$('way');if(!w||!sel||sel.type!=='rel'||!sel.way)retur
 // pociąg z karty przesuwa się po mapie; ikonka na liście co minutę
 function relStep(){clearTimeout(relTimer);relTimer=setTimeout(()=>{if(!sel||sel.type!=='rel'||!sel.tr)return;if(!document.hidden){const m=nowMin();if(m!==relMin){relMin=m;relWay()}else ask()}relStep()},Math.max(200,Math.min(1000,12500/k)))}
 function relCard(q){
-  const r=relations(q.id).find(r=>r.key===q.key);if(!r)return'';if(!q.hl)q.hl=highlight(q.id,r.runs,false);
-  const l=departures(q.id,Math.min(nowMin(),q.t||1e9),12,8,x=>relKey(x)===q.key),pick=l.find(x=>x[0]===q.t&&x[1].S.st[x[1].S.st.length-1]===q.to)||l.find(x=>x[0]===q.t)||l[0],a=pick?pick[1]:r.runs[0],S=a.S,x=S.st.length-1,by=new Map(),o=pick?pick[0]-a.dep[pick[2]]:0;q.next=l.length?l[0][0]:null;
+  const r=relations(q.id).find(r=>r.key===q.key);if(!r)return'';
+  const l=departures(q.id,Math.min(nowMin(),q.t||1e9),12,8,x=>relKey(x)===q.key),pick=l.find(x=>x[0]===q.t&&x[1].S.st[x[1].S.st.length-1]===q.to)||l.find(x=>x[0]===q.t)||l[0],a=pick?pick[1]:r.runs[0],S=a.S,x=S.st.length-1,way=S.st.join(),by=new Map(),o=pick?pick[0]-a.dep[pick[2]]:0;q.next=l.length?l[0][0]:null;
+  if(q.hlOf!==way){q.hlOf=way;q.hl=highlight(q.id,[a],false)} // świeci się tylko trasa wybranego kursu, nie wszystkie warianty
   for(const d of l){const y=d[1].S.st[d[1].S.st.length-1];if(!by.has(y))by.set(y,[]);by.get(y).push(d)}
   q.tr=pick&&a.slot===SLOTS.rail?{i:pick[3],d:Math.round((pick[0]-T.trip.st[pick[3]]-a.dep[pick[2]])/1440),s:pick[0]-a.dep[pick[2]],r:a,h:0}:null;q.way=()=>wayRows(q,a,pick,o);relStep();
   let h=`<div class="top"><button class="back" data-home="${q.id}" aria-label="Wróć do stacji ${esc(ST[q.id][0])}">←</button><span>${esc(ST[q.id][0])}</span></div><button id="x" aria-label="Zamknij">×</button>${relHead(r,pick,S)}<div id="way">${q.way()}</div>`;
@@ -1616,7 +1624,7 @@ self.onMinute=()=>{
 $('turn').onclick=()=>{route.stops.reverse();showRoute(true)};
 $('end').onclick=()=>{closeRoute();cv.focus()};
 // --- tryb: pociągi na żywo. Pozycja wynika z rozkładu: między postojami pociąg jedzie równo po torze.
-const LIVE={T:null,rail:[],day:new Map(),b:null,list:[],pts:[],pick:null,hl:null,only:null,own:false,fast:false,base:0,p0:0,timer:0,min:null};
+const LIVE={T:null,rail:[],day:new Map(),b:null,list:[],pts:[],pick:null,hl:null,only:null,own:false,fast:false,base:0,p0:0,timer:0,raf:0,min:null};
 const secNow=()=>Math.floor(nowMin())+(Date.now()%6e4)/6e4;
 const liveNow=()=>LIVE.own?LIVE.base+(performance.now()-LIVE.p0)/(LIVE.fast?1000:6e4):secNow();
 const liveKind=g=>{const a=T.ag[g[0]];return a[0]==='IC'?'PKP Intercity '+(IC[g[1]]?g[1]:'IC'):a[0]==='METRO'?'Metro '+g[1]:a[1]};
@@ -1643,12 +1651,14 @@ function liveTimes(q){
   for(let i=0;i<=n;i++){if(i)A[i]=m=Math.max(m,r.arr[i]+at(2*i-1));if(i<n)D[i]=m=Math.max(m,r.dep[i]+at(2*i))}q.arr=A;q.dep=D;return q;
 }
 const LATE=[3,15],LATEC=['#FFB000','#dc241f'],lateCls=m=>m>=LATE[1]?1:m>=LATE[0]?0:-1; // poniżej 15 minut i od 15 minut
+// jaką część odcinka pociąg ma za sobą: przy postojach łagodnie rusza i hamuje
+function ride(t,m,go,stop){const b=Math.min(.5,m/4),v=1/(m-(go?b/2:0)-(stop?b/2:0));return go&&t<b?v*t*t/(2*b):stop&&t>m-b?1-v*(m-t)*(m-t)/(2*b):v*(t-(go?b/2:0))}
 // gdzie jest pociąg: [x, y, kąt] albo null, gdy nie jedzie lub jest już za granicą; q.h = numer postoju za nim, q.go = czy jedzie
 function livePos(q,t){
   const r=q.r,x=t-q.s,n=r.S.hops.length,{arr,dep}=liveTimes(q);q.late=0;if(q.off||x<0||x>=arr[n])return null;
   if(x<arr[q.h])q.h=0;while(q.h<n-1&&x>=arr[q.h+1])q.h++;
   const o=hopLine(r.S.hops[q.h]),L=o.L,all=L[L.length-1],a=dep[q.h],m=arr[q.h+1]-a;q.go=x>=a;q.late=Math.round(q.go?arr[q.h+1]-r.arr[q.h+1]:a-r.dep[q.h]);
-  const l=q.go&&m>0?all*(x-a)/m:0;let lo=0,hi=L.length-1;while(hi-lo>1){const c=lo+hi>>1;if(L[c]<=l)lo=c;else hi=c}
+  const l=q.go&&m>0?all*ride(x-a,m,q.h===0||a>arr[q.h],q.h===n-1||dep[q.h+1]>arr[q.h+1]):0;let lo=0,hi=L.length-1;while(hi-lo>1){const c=lo+hi>>1;if(L[c]<=l)lo=c;else hi=c}
   if(o.off[hi])return null;const u=o.p[lo],v=o.p[hi],f=L[hi]>L[lo]?(l-L[lo])/(L[hi]-L[lo]):0;
   return[u[0]+(v[0]-u[0])*f,u[1]+(v[1]-u[1])*f,Math.atan2(v[1]-u[1],v[0]-u[0])];
 }
@@ -1658,7 +1668,14 @@ function trainMark(q,p,x,y,big,late){
   const lay=(col,e)=>{c.beginPath();if(l){c.lineCap='round';c.moveTo(x-dx,y-dy);c.lineTo(x+dx,y+dy);c.strokeStyle=col;c.lineWidth=2*(r+e);c.stroke()}else{c.arc(x,y,r+e,0,7);c.fillStyle=col;c.fill()}};
   if(late>=0){lay(theme.bg,5);lay(LATEC[late],3.6)}else if(big)lay(theme.bg,3.5);lay(big?theme.ink:theme.bg,1.5);lay(fill,0);
 }
+// Pociągi mają własną warstwę nad mapą: gdy tylko one się ruszają, stacji, podpisów i tła nie trzeba rysować od nowa.
+const pocEl=$('poc'),pc=pocEl.getContext('2d');
+const hideLive=()=>{if(!pocEl.hidden){pocEl.hidden=true;pocEl.width=pocEl.height=0}};
 function drawLive(){
+  const w=Math.round(W*dpr),h=Math.round(H*dpr);pocEl.hidden=false;if(pocEl.width!==w||pocEl.height!==h){pocEl.width=w;pocEl.height=h}
+  const main=c;c=pc;c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);try{liveMarks()}finally{c=main}
+}
+function liveMarks(){
   LIVE.pts=[];if(!T)return;const t=liveNow(),top=[];let own=null;c.globalAlpha=1;
   for(const q of liveList(t)){
     const g=T.poc[q.r.g];if(T.ag[g[0]][0]==='METRO'&&k<14&&!isLive(q)||LIVE.only&&liveKind(g)!==LIVE.only&&!isLive(q))continue;
@@ -1693,11 +1710,11 @@ function liveInfo(){
   el.innerHTML=`${trainHead(g,no)}<p class="nx">${esc(ST[S[0]][0])} – ${esc(ST[S[N]][0])}</p><p>${at}</p>${q.off?`<p>${opoTag('x')}</p>`:z>=0?`<p><span class="opo l${z}">opóźniony ${minText(q.late)}</span></p>`:''}<details${open_?' open':''}><summary>Wszystkie stacje (${S.length})</summary><ol tabindex="0">${S.map((v,n)=>`<li${x>=q.dep[n]||n===N&&x>=q.arr[n]?' class="was"':''}><span>${esc(ST[v][0])}</span><time>${hm(q.s+(n?q.arr[n]:q.dep[0]))}</time></li>`).join('')}</ol></details>`;
   if(sc)el.querySelector('ol').scrollTop=sc;
 }
-// odświeżamy tak często, żeby pociąg przesuwał się najwyżej o około pół piksela
+// w tempie 60× pociągi jadą z każdą klatką ekranu, inaczej tak często, żeby przesunęły się najwyżej o około ćwierć piksela
 function liveStep(){
-  clearTimeout(LIVE.timer);if(!sel||sel.type!=='live')return;
-  if(!document.hidden){const t=T?liveNow():0,m=Math.floor(t);if(T)$('mc').textContent=(LIVE.own&&dayName(t)?dayName(t)+', ':'')+hm(m);if(m!==LIVE.min){LIVE.min=m;if(T)liveHour(m);if(!LIVE.fast||m%3===0||!LIVE.pick)liveInfo()}ask()}
-  LIVE.timer=setTimeout(liveStep,Math.max(33,Math.min(1000,(LIVE.fast?200:12500)/k)));
+  clearTimeout(LIVE.timer);cancelAnimationFrame(LIVE.raf);if(!sel||sel.type!=='live')return;
+  if(!document.hidden){const t=T?liveNow():0,m=Math.floor(t);if(m!==LIVE.min){LIVE.min=m;if(T){$('mc').textContent=(LIVE.own&&dayName(t)?dayName(t)+', ':'')+hm(m);liveHour(m)}if(!LIVE.fast||m%3===0||!LIVE.pick)liveInfo()}if(!queued){if(pocEl.hidden)ask();else drawLive()}}
+  if(LIVE.fast&&!still)LIVE.raf=requestAnimationFrame(liveStep);else LIVE.timer=setTimeout(liveStep,Math.max(33,Math.min(1000,(LIVE.fast?200:6000)/k)));
 }
 // suwak: godzina w ciągu doby, na starcie teraz; „Na żywo” wraca do bieżącej chwili
 const liveHour=m=>{const r=$('lh');r.value=((m%1440)+1440)%1440;r.setAttribute('aria-valuetext',hm(m));r.style.setProperty('--p',r.value/14.4+'%')};
@@ -1749,7 +1766,7 @@ function enterMode(type){
   if(type==='live'){LIVE.pick=LIVE.hl=null;LIVE.only=null;$('lt').hidden=true;$('lw').open=false;LIVE.own=LIVE.fast=false;LIVE.min=null;liveMark();findPlace();$('ts').hidden=false;$('tq').value='';$('tr').innerHTML='';liveStep()}else{MINE.from=null;MINE.woj=-1;$('md').open=$('mo').open=false;mineLoad();mineDraw();if(!WJ.length)script('woj.js').then(()=>{wojInit();if(sel&&sel.type==='mine')mineDraw()},()=>{})}
   $('mb').focus({preventScroll:true});if(k<kFit*1.25)frame(EXT);ask();
 }
-function leaveMode(){const b=sel.type==='live'?'go-live':'go-mine';clearTimeout(LIVE.timer);LIVE.hl=null;$('ts').hidden=true;sel=null;root.classList.remove('inmode');$('mbox').hidden=true;$('mr').innerHTML='';open(null);$(b).focus({preventScroll:true})}
+function leaveMode(){const b=sel.type==='live'?'go-live':'go-mine';clearTimeout(LIVE.timer);cancelAnimationFrame(LIVE.raf);LIVE.hl=null;$('ts').hidden=true;sel=null;root.classList.remove('inmode');$('mbox').hidden=true;$('mr').innerHTML='';open(null);$(b).focus({preventScroll:true})}
 $('go-live').onclick=()=>enterMode('live');$('go-mine').onclick=()=>enterMode('mine');$('mb').onclick=leaveMode;
 $('mbox').addEventListener('keydown',e=>{if(e.key==='Escape'){if(e.target.id==='mq'&&e.target.value){e.target.value='';$('mr').innerHTML=''}else leaveMode()}});
 // --- tryb: moje przejazdy. Przejazd = {id,a,b,p,c}; p to punkty toru w setkach metrów (x,y;x,y|...), żeby przetrwał zmianę numerów stacji.
