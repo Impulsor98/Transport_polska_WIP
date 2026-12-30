@@ -19,6 +19,8 @@ const HINT={a:'',b:'przerywana',r:'gwiazdki',u:'pusta w środku'};
 const show={a:true,b:true,r:true,u:true,t:true,o:true,f:true,w:true,wn:true,z:true,g:true,lt:true};
 const isFx=i=>(ST[i][3]&1056)===1024;
 // HUB: przystanek FlixBusa → [1 = dworzec autobusowy, słupki innych przewoźników]; mateOf: taki słupek → przystanek FlixBusa. Na mapie i w karcie to jedno miejsce.
+// autobus widziany od przodu: znaczek wspólnego dworca i głównego przystanku
+const BUSD='M-2.8-4.9H2.8Q4.1-4.9 4.1-3.6V2.5Q4.1 3.5 3.4 3.5V4.4Q3.4 5 2.8 5H2.2Q1.6 5 1.6 4.4V3.5H-1.6V4.4Q-1.6 5-2.2 5H-2.8Q-3.4 5-3.4 4.4V3.5Q-4.1 3.5-4.1 2.5V-3.6Q-4.1-4.9-2.8-4.9ZM-3-3.5V-.3H3V-3.5ZM-3 1V2.2H-1.4V1ZM1.4 1V2.2H3V1Z',BUSIC=new Path2D(BUSD);
 const HUB=new Map(),mateOf=new Map(),DWC='#F5B800',miejsce=v=>mateOf.get(v)??v,roots=s=>{if(!mateOf.size)return s;const o=new Set();for(const v of s)o.add(miejsce(v));return o},shared=new Map();
 if(FM)for(const i in FM.hub||{}){const h=FM.hub[i],v=FN+ +i;HUB.set(v,[h[0],[]]);for(let n=1;n<h.length;n+=2)shared.set(h[n]*1e5+h[n+1],v)}
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1),isDw=i=>HUB.has(i)&&HUB.get(i)[0]===1;
@@ -423,14 +425,14 @@ function draw(){
   for(let j=pts.length-1;j>=0;j--){
     const[i,x,y]=pts[j],f=ST[i][3],hub=isTram(i)?!isBus(i)&&lineCount[i]>5:lineCount[i]>2||i<48;
     const r=isBus(i)?(.8+w*.2)*(.5+.5*dotA[i]):isTram(i)?(1+w*(hub?.4:.3))*(.5+.5*dotA[i]):((hub?1.02:.72)*w+(hub?1.6:.9)+(i<21?Math.max(0,1-z/4):0))*(.5+.5*dotA[i]);
-    if(isFx(i)||TOWN.has(i)){const q=(2.6+w*.62)*(.5+.5*dotA[i]);c.globalAlpha=dotA[i];c.beginPath();c.roundRect(x-q,y-q,2*q,2*q,q*.45);const hb=HUB.get(i)||TOWN.has(i),fc=hb?DWC:FXC,off=isFx(i)&&!(f&1)&&!(hb&&FM.hub[i-FN].length>1);c.fillStyle=off?theme.bg:fc;c.strokeStyle=theme.bg;c.lineWidth=3;c.stroke();c.fill();c.strokeStyle=off?fc:theme.ring;c.lineWidth=off?2:1.2;c.stroke();
+    if(isFx(i)||TOWN.has(i)){const bus_=!!HUB.get(i)||TOWN.has(i),q=(bus_?Math.max(6.8,3.6+w*.8):2.6+w*.62)*(.5+.5*dotA[i]);c.globalAlpha=dotA[i];c.beginPath();c.roundRect(x-q,y-q,2*q,2*q,q*.45);const hb=HUB.get(i)||TOWN.has(i),fc=hb?DWC:FXC,off=isFx(i)&&!(f&1)&&!(hb&&FM.hub[i-FN].length>1);c.fillStyle=off?theme.bg:fc;c.strokeStyle=theme.bg;c.lineWidth=3;c.stroke();c.fill();c.strokeStyle=off?fc:theme.ring;c.lineWidth=off?2:1.2;c.stroke();if(bus_&&!off){c.save();c.translate(x,y);c.scale(q/6.6,q/6.6);c.fillStyle='#1d2433';c.fill(BUSIC,'evenodd');c.restore()}
       if(ring.has(i)){c.globalAlpha=1;c.beginPath();c.arc(x,y,q+6,0,7);c.strokeStyle='#dc241f';c.lineWidth=3;c.stroke()}pts[j][3]=q;continue}
     c.globalAlpha=dotA[i];c.beginPath();c.arc(x,y,live?r*.6:r,0,7);
     c.fillStyle=theme.bg;c.strokeStyle=f&1||f&8?theme.ring:theme.soft;c.lineWidth=Math.max(1.3,r*(hub?.42:.38));c.fill();c.stroke();
     if(ring.has(i)){c.globalAlpha=1;c.beginPath();c.arc(x,y,r+5,0,7);c.strokeStyle='#dc241f';c.lineWidth=3;c.stroke()}
     pts[j][3]=r;
   }
-  if(live)drawLive();
+  if(live)drawLive();else if(sel&&sel.type==='rel'&&sel.tr){const p=livePos(sel.tr,secNow());if(p){c.globalAlpha=1;trainMark(sel.tr,p,X(p[0]),Y(p[1]),true,-1)}}
   labels=[];const named=pts.filter(q=>labA[q[0]]>0),snap=busy()?v=>v:v=>Math.round(v*dpr)/dpr;freshSprites();
   for(let j=named.length-1;j>=0;j--){
     const[i,x,y,r]=named[j],s=sprite(i);
@@ -557,7 +559,7 @@ const near=ST.map(()=>[]),nearG=new Map(),ng=(x,y)=>(Math.floor(x/.6)+2000)*5000
 // stacje tuż obok (do 600 m): na mapie trudno w nie trafić, a w trasie można między nimi przejść
 function addNear(list){
   for(const p of list.filter(i=>ST[i][0]&&ST[i][3]&1).sort((p,q)=>ST[p][1]-ST[q][1])){const s=ST[p],gx=Math.floor(s[1]/.6),gy=Math.floor(s[2]/.6),tp=isTram(p);
-    for(let x=gx-1;x<=gx+1;x++)for(let y=gy-1;y<=gy+1;y++)for(const q of nearG.get((x+2000)*5000+y+2000)||[]){const z=ST[q],d=Math.max(.001,Math.hypot(s[1]-z[1],s[2]-z[2]));if(d<(tp&&isTram(q)&&s[0]!==z[0]?.3:.6)){near[p].push([q,d]);near[q].push([p,d])}}
+    for(let x=gx-1;x<=gx+1;x++)for(let y=gy-1;y<=gy+1;y++)for(const q of nearG.get((x+2000)*5000+y+2000)||[]){const z=ST[q],d=Math.max(.001,Math.hypot(s[1]-z[1],s[2]-z[2]));if(d<(tp&&isTram(q)&&s[0]!==z[0]&&!(s[4]>=NTC&&z[4]>=NTC)?.3:.6)){near[p].push([q,d]);near[q].push([p,d])}}
     const g=ng(s[1],s[2]),l=nearG.get(g);if(l)l.push(p);else nearG.set(g,[p])}
 }
 addNear([...ST.keys()]);
@@ -578,8 +580,8 @@ function open(q){
     const going=route.stops.some(v=>v!=null);
     h+=`<h2>${esc(ST[q.id][0])}</h2><p>${kind}${f&4?'. Położenie przybliżone':''}</p><div class="act">${going?`<button class="main" data-add="${q.id}">Dodaj do trasy</button><button data-back="1">Wróć do trasy</button>`:`<button class="main" data-from="${q.id}">Trasa stąd</button><button data-to="${q.id}">Trasa tutaj</button>`}${T&&!(f&32)&&T.at[q.id]&&T.at[q.id].length?`<button data-reach="${q.id}">Dokąd dojadę <span class="new">nowe</span></button>`:''}</div>`;
     const by1=near[q.id].filter(([i])=>!(f&128&&isTram(i))&&!mateOf.has(i)).sort((p,r)=>p[1]-r[1]).filter(([i],n,l)=>!isTram(i)||l.findIndex(([j])=>isTram(j)&&ST[j][0]===ST[i][0])===n),by2=[...by1.filter(([i])=>!isTram(i)),...by1.filter(([i])=>isTram(i)).slice(0,4)];
-    if(by2.length)h+=`<p>Tuż obok:</p><div class="act">${by2.map(([i])=>`<button data-st="${i}">${esc(ST[i][0])}${isTram(i)||isFx(i)?`${isFx(i)?HUB.has(i)?'':' '+FXB:` <small>${stopWord(i)}</small>`}`:''}</button>`).join('')}</div>`;
-    h+=relList(q);
+    const nb=by2.length?`<h3>Tuż obok</h3><div class="act nb">${by2.map(([i])=>`<button data-st="${i}">${esc(ST[i][0])}${isTram(i)||isFx(i)?`${isFx(i)?HUB.has(i)?'':' '+FXB:` <small>${stopWord(i)}</small>`}`:''}</button>`).join('')}</div>`:'',rl=relList(q,nb);
+    h+=rl.includes(nb)?rl:rl+nb;
     h+=`<details class="rail"${by.size?'':' hidden'}><summary>${f&256?'Linie autobusowe':f&128?stopWord(q.id)==='tramwaj'?'Linie tramwajowe':'Linie tramwajowe i autobusowe':f&64?'Linie metra':'Linie kolejowe'} (${by.size})</summary><ul>`;
     for(const[l,ss]of by)h+=`<li><button data-line="${l}">${badge(l)}<span>${esc(LN[l][1])}</span></button>${f&128?'':ss.map(s=>`<p>${ss.length>1?between(s)+': '+status(s):status(s)}</p>`).join('')}</li>`;
     h+='</ul></details>';
@@ -877,14 +879,20 @@ const skipOf=id=>{
 };
 // czynne stacje kolejowe (bez zagranicy i FlixBusa) do 1,3 km od przystanku
 const railNearby=a=>{const s=ST[a],q=new Set();for(const x of[-FOOT,FOOT])for(const y of[-FOOT,FOOT])q.add(cellOf(s[1]+x,s[2]+y));const o=[];for(const g of q)for(const i of cells.get(g)||[])if(!isTram(i))o.push(i);return o.sort((x,y)=>x-y)};
+// Poza dużymi miastami autobus bywa co kilka godzin, więc na start i do celu można dojść do 1,3 km. Dłuższe dojście ma dopłatę (0,8 km: 7 minut), żeby nie wygrywało o włos.
+const footCost=d=>d>.6?3+(d-.6)*20:.5,footL=new Map(),footNear=a=>{
+  if(!isTram(a)||bigCity([a]))return[];const key=ST.length*1e5+a;let o=footL.get(key);if(o)return o;const s=ST[a],q=new Set(),has=new Set(near[a].map(z=>z[0]));o=[];
+  for(const x of[-FOOT,FOOT])for(const y of[-FOOT,FOOT])q.add(cellOf(s[1]+x,s[2]+y));for(const g of q)for(const i of cells.get(g)||[])if(i!==a&&!has.has(i)&&!(ST[i][3]&(32|1024))&&T.at[i].length){const d=gap(a,i);if(d<=FOOT)o.push([i,d])}
+  o.sort((x,y)=>x[0]-y[0]);if(footL.size>60)footL.clear();footL.set(key,o);return o;
+};
 const FOOT=1.3,SHORT=.75,gap=(u,v)=>u===v?0:Math.max(.001,Math.hypot(ST[u][1]-ST[v][1],ST[u][2]-ST[v][2]));
 function straighten(p,b,t0){
   for(let again=true,n=0;again&&n<4;n++){again=false;
     const R=p.map((q,x)=>q.r?x:-1).filter(x=>x>=0),at=(q,h)=>1440*q.d+T.trip.st[q.trip]+h;
     find:for(let e=R.length-1;e>0;e--)for(let s=0;s<e;s++){ // s=0: z domu, dalej: po s-tym przejeździe
-      const q=p[R[e]],l=s?p[R[s-1]]:p[0].prev;if(l.stay||q.prev.stay||p[R[s]].prev.stay)continue;let hit=null;
+      const q=p[R[e]],l=s?p[R[s-1]]:p[0].prev;if(l.stay||q.prev.stay||p[R[s]].prev.stay)continue;let hit=null,feet=0;for(let x=s?R[s-1]+1:0;x<R[e];x++)feet+=p[x].walk||0; // pieszo wokół pomijanych przejazdów
       for(let h=q.i;h<q.j;h++){
-        const v=q.r.S.st[h],d=gap(l.v,v);if(d>FOOT||ST[v][3]&32||h===q.i&&e-s<2||s&&d===0&&v!==l.v)continue;
+        const v=q.r.S.st[h],d=gap(l.v,v);if(d>FOOT||ST[v][3]&32||h===q.i&&e-s<2&&d>feet||s&&d===0&&v!==l.v)continue;
         const on=(s?l.t:t0)+(d?walkMin(d)+(s?2:1):s?ST[v][3]&128?2:CHANGE:0);const go=at(q,q.r.dep[h]);if(go<on||hit&&hit.d<=d)continue;
         if(!s){const old=at(p[R[0]],p[R[0]].r.dep[p[R[0]].i])-(R[0]?walkMin(p[0].walk)+1:0),now_=go-(d?walkMin(d)+1:0);if(now_<old||d>SHORT&&e<2&&now_<old+15)continue}else if(d>SHORT&&e-s<2)continue;hit={h,v,d};
       }
@@ -915,7 +923,7 @@ function revGraph(no){
   M.g.set(key,g={at,fr,wt,key});return g;
 }
 function lowTo(b,no){
-  const g=revGraph(no),key=b+'|'+farKm+'|'+g.key;let D=HM.low.get(key);if(D)return D;const MX=4320;D=new Float32Array(ST.length).fill(1e9);D[b]=0;const B=[[b]];
+  const g=revGraph(no),key=b+'|'+farKm+'|'+ST.length+'|'+g.key;let D=HM.low.get(key);if(D)return D;const MX=4320;D=new Float32Array(ST.length).fill(1e9);D[b]=0;const B=[[b]];for(const[u,q]of footNear(b)){const x=walkMin(q);if(x<D[u]){D[u]=x;(B[x]||(B[x]=[])).push(u)}}
   for(let d=0;d<B.length;d++){const l=B[d];if(!l)continue;for(let i=0;i<l.length;i++){const v=l[i];if(D[v]!==d)continue;
     const put=(u,x)=>{if(x<D[u]&&x<=MX){D[u]=x;(B[x]||(B[x]=[])).push(u)}};for(let p=g.at[v];p<g.at[v+1];p++)put(g.fr[p],d+g.wt[p]);for(const[u,q]of wide(v))put(u,d+walkMin(q));for(const[u,q]of near[v])put(u,d+walkMin(q))}}
   if(HM.low.size>30)HM.low.clear();HM.low.set(key,D);return D;
@@ -937,8 +945,9 @@ function scanIn(a,b,t0,{skip=null,board=5,perKm=0,pen=0,regio=false,nofx=false,o
     const p=pend[v]||(pend[v]=[]);for(const q of p)if(q.on<=l.on&&q.c<=l.c+1e-9)return;p.push(l);if(!live[v]){live[v]=1;wake(v)}
   };
   const walk=(v,l)=>{for(const[u,d]of wide(v)){if(u!==b&&!l.home&&l.c+.5+perKm*d>=S[u])continue;const m=walkMin(d);if(!l.home){const x=l.t+m+low[u];if(x>until||x-t0+l.c>=bc)continue}reach(u,{v:u,t:l.t+m,on:l.t+m+(l.home?1:isFx(u)?5:2),c:l.c+.5+perKm*d,walk:d,prev:l,home:l.home})}};
-  const home={v:a,t:t0,on:t0,c:0,home:true};reach(a,home);walk(a,home);
-  if(isTram(a)&&!stay){const no=new Set(near[a].map(q=>q[0]));for(const i of railNearby(a))if(i!==b&&!no.has(i)&&!(ST[i][3]&(32|1024))&&T.at[i].length){const d=gap(a,i);if(d<=FOOT){const m=walkMin(d);reach(i,{v:i,t:t0+m,on:t0+m+1,c:m,walk:d,prev:home,home:true})}}}
+  const toEnd=new Map(footNear(b));
+  const home={v:a,t:t0,on:t0,c:0,home:true};reach(a,home);walk(a,home);for(const[i,d]of footNear(a)){const m=walkMin(d);reach(i,{v:i,t:t0+m,on:t0+m+1,c:footCost(d),walk:d,prev:home,home:true})}
+  if(isTram(a)&&!stay){const town=bigCity([a]),no=new Set(near[a].map(q=>q[0]));for(const i of railNearby(a))if(i!==b&&!no.has(i)&&!(ST[i][3]&(32|1024))&&T.at[i].length){const d=gap(a,i);if(d<=FOOT){const m=walkMin(d);reach(i,{v:i,t:t0+m,on:t0+m+1,c:town?m:Math.min(m,footCost(d)),walk:d,prev:home,home:true})}}}
   for(let t=t0;t<=until&&t-t0-WAIT*(t-t0)<bc;t++){
     for(let dn=first,last=dayOf(t),s=0;dn<=last;dn++)for(let z=0;z<nS;z++,s++){
       const sl=SL[z];if(!hit[sl]||t>=lim[sl])continue;const X=slots[s]||(slots[s]={D:dayConns(dn,sl),d:dn,c:null});if(!X.c){const m=X.D.tr.length;X.c=new Float64Array(m).fill(Infinity);X.l=new Array(m);X.i=new Int16Array(m);
@@ -956,7 +965,7 @@ function scanIn(a,b,t0,{skip=null,board=5,perKm=0,pen=0,regio=false,nofx=false,o
         if(sk){const r=T.trip.run[D.tr[q]];if(sk[r.g])X.c[q]+=(r.S.km[h+1]-r.S.km[h])*3}
         const u=D.to[x],ta=1440*X.d+D.ar[x],z=X.c[q];const tb=ta+low[u];if(tb-t0+z>=bc||tb>until||rc[u]<=z&&rt[u]<=ta||fast&&!(ST[u][3]&32)&&ta+Math.hypot(ST[u][1]-bx,ST[u][2]-by)/3.6>until)continue;if(z<=rc[u]){rc[u]=z;rt[u]=ta}
         const y={v:u,t:ta,on:ta+(ST[u][3]&128?2:CHANGE),c:z,prev:X.l[q],r:T.trip.run[D.tr[q]],i:X.i[q],j:h+1,d:X.d,trip:D.tr[q]};
-        reach(u,y);if(!(ST[u][3]&32))walk(u,y);
+        reach(u,y);if(!(ST[u][3]&32))walk(u,y);if(toEnd.size){const d=toEnd.get(u);if(d!=null)reach(b,{v:b,t:ta+walkMin(d),on:0,c:z+footCost(d),walk:d,prev:y})}
       }
     }
   }
@@ -1215,7 +1224,7 @@ function cheapest(){
 }
 // przy „Przyjazd o” pierwsza propozycja to najpóźniejszy wyjazd; „Najszybsza” należy się najkrótszej podróży
 const pksOf=o=>o.legs.some(q=>q.parts.some(g=>g.r&&g.col===PKSC))?['PKS']:[],tagNames=o=>{if(!route.opts)return[...o.tags.map(k=>OPT[k]),...pksOf(o)];const q=route.opts.reduce((x,y)=>y.min<x.min?y:x);const e=route.opts.reduce((x,y)=>(route.by?y.dep>x.dep:y.arr<x.arr)?y:x);return[...(q===o?['Najszybsza']:o===e?[route.by?'Najpóźniejszy wyjazd':'Wcześniej']:[]),...o.tags.flatMap(k=>k==='fast'?[]:k==='alt'||k==='few'?[]:[OPT[k]]),...pksOf(o),...(!o.changes?['Bezpośrednio']:route.opts.every(x=>x.changes>=o.changes)&&route.opts.some(x=>x.changes>o.changes)?[OPT.few]:[])]};
-const tagCls={'Bezpośrednio':'dir','Najmniej przesiadek':'few',FlixBusem:'flx',PKS:'pks'};
+const tagCls={'Bezpośrednio':'dir','Oszczędna':'eco','Najmniej przesiadek':'few',FlixBusem:'flx',PKS:'pks'};
 const lineOf=g=>g.g[1]||T.ag[g.g[0]][0],optLines=o=>`<span class="lns">${o.legs.flatMap(q=>q.parts.filter(g=>g.r&&!g.stay).map(g=>pill(lineOf(g),g.col)+opoTag(opoTop(g)))).join('')}</span>`;
 const optName=o=>!tagNames(o).length?o.legs.flatMap(q=>q.parts.filter(g=>g.r).map(lineOf)).join(', '):tagNames(o).map((n,i)=>i&&n!=='PKS'&&!n.startsWith('Flix')?n[0].toLowerCase()+n.slice(1):n).join(' i ');
 const priceLine=o=>o.price&&o.price.p?(o.price.p[1]-o.price.p[0]<.01?'ok. ':'')+zlRange(o.price.p):o.price&&o.price.part?(o.price.part[1]-o.price.part[0]<.01?'ok. ':'')+zlRange(o.price.part)+' + bus':'cena nieznana';
@@ -1270,7 +1279,7 @@ function connCard(){
     h+='<ol class="way">';
     l.parts.forEach((g,n)=>{
       const A=ST[g.ids[0]][0],B=ST[g.ids[g.ids.length-1]][0];
-      if(prev!=null&&g.r&&!(n===1&&l===R.legs[0]&&l.parts[0].walk)){const w=g.dep-prev;h+=g.stay?`<li class="walk"><b>Zostajesz w tym samym ${busG(g.g)||g.r.fx?'autobusie':tramG(g.g)?'tramwaju':'pociągu'}</b></li>`:w>=90?`<li class="walk"><b>Czekanie ${minText(w)}</b><p class="warn">${night(prev,g.dep)?'Pierwszy kurs rano':'Następny kurs'} o ${hmDay(g.dep)}</p></li>`:`<li class="walk"><b>Przesiadka, ${minText(w)}</b><p>${esc(A)}</p>${twoParts(l.parts[n-1],g)?'<p>To dwie części tego samego połączenia, stąd ta sama nazwa. Część wagonów może jechać dalej bez przesiadki, sprawdź przy zakupie biletu.</p>':''}</li>`}
+      if(prev!=null&&g.r&&!(n===1&&l===R.legs[0]&&l.parts[0].walk)){const w=g.dep-prev;h+=g.stay?`<li class="walk"><b>Zostajesz w tym samym ${busG(g.g)||g.r.fx?'autobusie':tramG(g.g)?'tramwaju':'pociągu'}</b></li>`:w>=90?`<li class="walk"><b>Czekanie ${minText(w)}</b><p class="warn">${night(prev,g.dep)?'Pierwszy kurs rano':'Następny kurs'} o ${hmDay(g.dep)}</p></li>`:`<li class="walk"><b>Przesiadka, ${minText(w)}</b>${n&&ST[l.parts[n-1].ids[l.parts[n-1].ids.length-1]][0]===A?'':`<p>${esc(A)}</p>`}${twoParts(l.parts[n-1],g)?'<p>To dwie części tego samego połączenia, stąd ta sama nazwa. Część wagonów może jechać dalej bez przesiadki, sprawdź przy zakupie biletu.</p>':''}</li>`}
       if(g.r&&!g.stay){const x=opoDep(g);if(due>g.dep+(x==='x'?0:x))h+=`<li class="walk"><p class="warn">Przez opóźnienie możesz nie zdążyć na ten kurs.</p></li>`}
       due=g.walk?(due?due+g.min:0):(x=>x!=='x'&&x>=OPO.min?g.arr+x:0)(opoArr(g));prev=g.arr;
       if(g.walk){h+=`<li class="walk"><b>${hm(g.dep)} pieszo ok. ${g.min} min</b><p>${esc(both(g.ids[0]))} – ${esc(both(g.ids[1]))}, ok. ${Math.round(g.km*100)*10} m</p></li>`;return}
@@ -1311,10 +1320,13 @@ function filters(q,all){
 // Strona w Claude nie może pobierać danych z zewnątrz, więc tam opóźnień nie ma. Na GitHub Pages plik leży w gałęzi „live” tego samego repozytorium.
 const OPO={t:0,d:null,min:3,max:45},opoUrl=(()=>{const h=location.hostname,m=/^([\w-]+)\.github\.io$/.exec(h);if(m)return`https://raw.githubusercontent.com/${m[1]}/${location.pathname.split('/')[1]||h}/live/opoznienia.json`;return h==='localhost'||h==='127.0.0.1'?'live/opoznienia.json':null})();
 const opoOn=()=>!!OPO.d&&Date.now()-OPO.t<OPO.max*6e4;
+const opoDays=new Map(),opoVec=(trip,d)=>{
+  if(!opoOn()||T.trip.run[trip].slot!==SLOTS.rail)return 0;let y=opoDays.get(d);if(!y)opoDays.set(d,y=new Date(T.utc+d*864e5).toISOString().slice(0,10).replace(/-/g,''));const D=OPO.d[y];
+  return D&&D[`${T.ag[T.poc[T.trip.run[trip].g][0]][0]}|${T.naz[T.trip.nm[trip]]}|${T.trip.st[trip]}`]||0;
+};
 // opóźnienie kursu (numer kursu, dzień rozkładu) w danym miejscu: 0 = odjazd ze startu, 2i-1 = przyjazd na i-tą stację, 2i = odjazd z niej; 'x' = odwołany
 function opo(trip,d,ev){
-  if(!opoOn()||T.trip.run[trip].slot!==SLOTS.rail)return 0;const D=OPO.d[new Date(T.utc+d*864e5).toISOString().slice(0,10).replace(/-/g,'')];if(!D)return 0;
-  const v=D[`${T.ag[T.poc[T.trip.run[trip].g][0]][0]}|${T.naz[T.trip.nm[trip]]}|${T.trip.st[trip]}`];if(!v)return 0;if(v==='x')return v;let o=0;for(let i=0;i<v.length&&v[i]<=ev;i+=2)o=+v[i+1]||0;return o;
+  const v=opoVec(trip,d);if(!v)return 0;if(v==='x')return v;let o=0;for(let i=0;i<v.length&&v[i]<=ev;i+=2)o=+v[i+1]||0;return o;
 }
 const opoTag=x=>x==='x'?'<span class="opo">odwołany</span>':x>=OPO.min?`<span class="opo">opóźniony ${minText(x)}</span>`:'';
 const depLate=([m,r,i,t])=>opo(t,Math.round((m-T.trip.st[t]-r.dep[i])/1440),2*i),opoDep=g=>g.lt?opo(g.lt[0],g.lt[1],2*g.lt[2]):0,opoArr=g=>g.lt?opo(g.lt[0],g.lt[1],2*g.lt[3]-1):0,opoTop=g=>{const a=opoDep(g),b=opoArr(g);return a==='x'?a:a>=OPO.min?a:b};
@@ -1322,8 +1334,8 @@ const opoNote=()=>opoOn()?`<p>Opóźnienia: PKP PLK, stan na ${clockF.format(OPO
 const opoSig=()=>route.opts?route.opts.map(o=>o.legs.map(l=>l.parts.map(g=>g.lt?opoDep(g)+'.'+opoArr(g):'').join()).join()).join('|'):'';
 let opoTimer=0;async function opoLoad(){
   clearTimeout(opoTimer);if(!opoUrl)return;opoTimer=setTimeout(opoLoad,12e4);if(document.hidden||!T)return;
-  try{const q=await fetch(opoUrl,{cache:'no-cache'});if(!q.ok)return;const J=await q.json(),t=Date.parse(J.t);if(J.v!==1||!t||!J.d||typeof J.d!=='object')return;const was=opoSig(),on=opoOn();OPO.t=t;OPO.d=J.d;
-    if(sel&&sel.type==='station'&&$('deps'))$('deps').innerHTML=depBox(sel);else if(sel&&sel.type==='route'&&(was!==opoSig()||on!==opoOn()))again()}catch{}
+  try{const q=await fetch(opoUrl,{cache:'no-cache'});if(!q.ok)return;const J=await q.json(),t=Date.parse(J.t);if(J.v!==1||!t||!J.d||typeof J.d!=='object')return;const was=opoSig(),on=opoOn();OPO.t=t;OPO.d=J.d;LIVE.b=null;
+    if(sel&&sel.type==='live'){liveInfo();ask()}else if(sel&&sel.type==='rel')relWay();else if(sel&&sel.type==='station'&&$('deps'))$('deps').innerHTML=depBox(sel);else if(sel&&sel.type==='route'&&(was!==opoSig()||on!==opoOn()))again()}catch{}
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)opoLoad()});
 function depBox(q){
@@ -1350,12 +1362,12 @@ const perDay=n=>n?n+' dziennie':'w wybrane dni';
 const relRow=(q,id)=>`<li><button data-rel="${esc(q.key)}" data-of="${id}">${pill(q.g[1]||T.ag[q.g[0]][0],colAg(q.g))}<span>${esc(ST[q.x][0])} – ${esc(ST[q.y][0])}</span></button><p>${esc(trainName(q.g))}${q.runs.every(r=>T.poc[r.g][8])?`${q.g[6]?', '+esc(q.g[6]):''}, ${onlyDays({8:[...new Set(q.runs.flatMap(r=>T.poc[r.g][8]))]})}`:', '+perDay(q.n)}</p></li>`;
 // Przystanek FlixBusa bez kursów w okresie rozkładu: ST[i][6] = [pierwszy dzień, [[linia, dokąd, godzina, od kiedy], ...]]
 const dayWord=s=>+s.slice(8)+' '+MON[+s.slice(5,7)-1]+' '+s.slice(0,4),season=i=>`W rozkładzie na ${day(T.od)} – ${day(T.do)} nic tu nie jeździ. FlixBus podaje kursy z przystanku ${esc(ST[i][0])} dopiero od ${dayWord(ST[i][6][0])}.`;
-function relList(q){
+function relList(q,nb){
   if(T&&ST[q.id][6]&&!relations(q.id).length){const l=ST[q.id][6][1];q.hl=null;return`<p class="warn">${season(q.id)}</p>${l.length?`<h3>Zapowiedziane odjazdy</h3><ul>${l.map(([no,to,h,d])=>`<li><div class="leg">${pill(no,FXC)}<b>${h} ${esc(to)}</b></div><p>od ${dayWord(d)}</p></li>`).join('')}</ul><p>Godzina najczęstszego kursu na danej linii. Mapa nie szuka jeszcze tras na te dni.</p>`:''}`}
   if(!T)return'<p>Wczytuję rozkład…</p>';
   if(isTram(q.id)&&packsAt(q.id).length&&!T.at[q.id].length)return'<p>Wczytuję rozkład autobusów…</p>';const all=relations(q.id),l=all.filter(x=>passes(q,x.runs[0]));if(!all.length)return`<p>W rozkładzie na ${day(T.od)} – ${day(T.do)} ${isTram(q.id)?'nie zatrzymuje się tu żaden '+(isBus(q.id)?'autobus':'tramwaj')+(CT[ST[q.id][4]][3]?'. '+esc(CT[ST[q.id][4]][0])+' nie udostępnia rozkładu tramwajów, więc znamy tylko tory i przystanki':''):'nie zatrzymuje się tu żaden pociąg'}.${near[q.id].some(([i])=>T.at[i].length)?' Sprawdź stacje tuż obok.':''}</p>`;
   q.hl=highlight(q.id,l.flatMap(r=>r.runs),true);const rough=all.some(x=>tramG(x.g))&&all.some(x=>tramG(x.g)&&oldOf(T.ag[x.g[0]][3]))?OLDT(PK.find(p=>p.old&&all.some(x=>tramG(x.g)&&T.ag[x.g[0]][3]===p.ct))):all.some(x=>tramG(x.g))&&all.some(x=>T.ag[x.g[0]][4])?'<p>Przewoźnik nie podał jeszcze rozkładu na wszystkie te dni. W brakujące dni pokazujemy kursy z podobnego dnia.</p>':'';const some=q.all?l:l.slice(0,12);
-  return`${filters(q,all)}<div id="deps">${depBox(q)}</div><h3>Trasy (${l.length})</h3><ul>${some.map(r=>relRow(r,q.id)).join('')}</ul>${some.length<l.length?`<div class="act"><button data-all="1">Pokaż wszystkie trasy</button></div>`:''}${rough}${validity()}`;
+  return`${filters(q,all)}<div id="deps">${depBox(q)}</div>${nb}<h3>Trasy (${l.length})</h3><ul>${some.map(r=>relRow(r,q.id)).join('')}</ul>${some.length<l.length?`<div class="act"><button data-all="1">Pokaż wszystkie trasy</button></div>`:''}${rough}${validity()}`;
 }
 const nice=s=>s&&s===s.toUpperCase()?s.toLowerCase().replace(/(^|[\s-])(\S)/g,(_,a,b)=>a+b.toUpperCase()):s;
 function relHead(r,pick,S){
@@ -1364,14 +1376,30 @@ function relHead(r,pick,S){
   const m=/^(\S+)\s*(.*)$/.exec(no),name=m&&m[2]||nice(r.g[6])||'',x=pick?S.st[0]:r.x,y=pick?S.st[S.st.length-1]:r.y;
   return`<div class="tn rh">${pill(r.g[1]||T.ag[r.g[0]][0],colAg(r.g))}<div><h2>${esc(name||who)}</h2>${m?` <span>${esc(m[1])}</span>`:''}<p>${esc(ST[x][0])} – ${esc(ST[y][0])}</p>${name?`<small>${esc(who)}</small>`:''}</div></div>`;
 }
+const TRI='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M8 4h8a3 3 0 0 1 3 3v8a3 3 0 0 1-2.4 2.9L18.5 21h-2.4l-1.7-3H9.6L7.9 21H5.5l1.9-3.1A3 3 0 0 1 5 15V7a3 3 0 0 1 3-3zM7.5 7v4.5h9V7zM8.7 13.3a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6zM15.3 13.3a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z"/></svg>';
+// przebieg kursu: przystanki po kolei i ikonka pociągu tam, gdzie teraz jest; minięte przystanki zwijamy
+function wayRows(q,a,pick,o){
+  const S=a.S.st,N=S.length-1,tr=q.tr,t=tr?secNow():0;let on=false,late=0,h='';
+  if(tr){livePos(tr,t);const x=t-tr.s;on=!tr.off&&x>=0&&x<tr.arr[N];late=tr.off?'x':on?tr.late:depLate(pick);h+=`<p class="now">${[trainAt(tr,t),opoTag(late)].filter(Boolean).join(' ')}</p>`}
+  const row=i=>{const v=S[i],at=pick?hm(o+(i<N?a.dep[i]:a.arr[i])):i?minText(a.arr[i]):'start',e=tr&&!tr.off?Math.round(i<N?tr.dep[i]-a.dep[i]:tr.arr[i]-a.arr[i]):0,was=on&&(tr.go?i<=tr.h:i<tr.h),here=on&&i===tr.h;
+    return`<button class="pt${i?'':' first'}${i===N?' last':''}${v===q.id?' me':''}${was?' was':''}${here?tr.go?' go':' at':''}" data-st="${v}"><time>${at}</time><b>${esc(ST[v][0])}</b>${e>=OPO.min?`<small>ok. ${hm(o+(i<N?a.dep[i]:a.arr[i])+e)}</small>`:''}${here?`<i class="ti${late>=OPO.min?' late':''}">${TRI}</i>`:''}</button>`};
+  const cut=on&&tr.h>3?tr.h:1,mid=S.slice(1,cut).map((v,i)=>row(i+1)).join('');
+  h+=`<div class="ride line${pick?'':' rel'}" style="--c:${cssCol(colAg(T.poc[a.g]))}">${row(0)}${mid?`<details${q.past?' open':''}><summary>${cut-1} ${cut-1>1&&(cut-1)%10>1&&(cut-1)%10<5&&((cut-1)%100<10||(cut-1)%100>20)?'minięte przystanki':'miniętych przystanków'}</summary>${mid}</details>`:''}${S.slice(cut).map((v,i)=>row(i+cut)).join('')}</div>`;
+  return h+(tr&&T.ag[T.poc[a.g][0]][0]!=='METRO'?opoNote():'');
+}
+let relTimer=0,relMin=null;
+function relWay(){const w=$('way');if(!w||!sel||sel.type!=='rel'||!sel.way)return;const d=w.querySelector('details'),f=document.activeElement;if(d)sel.past=d.open;const key=f&&w.contains(f)?f.dataset.st:null;w.innerHTML=sel.way();if(key!=null){const b=w.querySelector(`[data-st="${key}"]`);if(b)b.focus({preventScroll:true})}ask()}
+// pociąg z karty przesuwa się po mapie; ikonka na liście co minutę
+function relStep(){clearTimeout(relTimer);relTimer=setTimeout(()=>{if(!sel||sel.type!=='rel'||!sel.tr)return;if(!document.hidden){const m=nowMin();if(m!==relMin){relMin=m;relWay()}else ask()}relStep()},Math.max(200,Math.min(1000,12500/k)))}
 function relCard(q){
   const r=relations(q.id).find(r=>r.key===q.key);if(!r)return'';if(!q.hl)q.hl=highlight(q.id,r.runs,false);
   const l=departures(q.id,Math.min(nowMin(),q.t||1e9),12,8,x=>relKey(x)===q.key),pick=l.find(x=>x[0]===q.t)||l[0],a=pick?pick[1]:r.runs[0],S=a.S,x=S.st.length-1,by=new Map(),o=pick?pick[0]-a.dep[pick[2]]:0;q.next=l.length?l[0][0]:null;
   for(const d of l){const y=d[1].S.st[d[1].S.st.length-1];if(!by.has(y))by.set(y,[]);by.get(y).push(d)}
-  let h=`<div class="top"><button class="back" data-home="${q.id}" aria-label="Wróć do stacji ${esc(ST[q.id][0])}">←</button><span>${esc(ST[q.id][0])}</span></div><button id="x" aria-label="Zamknij">×</button>${relHead(r,pick,S)}<p>${r.runs.every(q=>T.poc[q.g][8])?onlyDays({8:[...new Set(r.runs.flatMap(q=>T.poc[q.g][8]))]}).replace(/^k/,'K'):r.n?r.n+' dziennie w obu kierunkach':'Kursuje w wybrane dni'}. ${kmText(S.km[x])} km, ${minText(a.arr[x])}.${a.fx&&(ST[r.x][3]|ST[r.y][3])&32?' Za granicą pokazujemy tylko przystanek przy granicy i końcowy, godziny według czasu polskiego.':''}</p>`;
+  q.tr=pick&&a.slot===SLOTS.rail?{i:pick[3],d:Math.round((pick[0]-T.trip.st[pick[3]]-a.dep[pick[2]])/1440),s:pick[0]-a.dep[pick[2]],r:a,h:0}:null;q.way=()=>wayRows(q,a,pick,o);relStep();
+  let h=`<div class="top"><button class="back" data-home="${q.id}" aria-label="Wróć do stacji ${esc(ST[q.id][0])}">←</button><span>${esc(ST[q.id][0])}</span></div><button id="x" aria-label="Zamknij">×</button>${relHead(r,pick,S)}<div id="way">${q.way()}</div>`;
   if(!l.length)h+='<p>Brak odjazdów w najbliższych dniach.</p>';
-  for(const[y,ds]of by)h+=`<h3>Odjazdy, kierunek ${esc(ST[y][0])}</h3><div class="act times">${ds.map(d=>{const n=dayName(d[0]);return`<button data-pick="${d[0]}" aria-pressed="${d===pick}">${hm(d[0])}${n?` <small>${n}</small>`:''}</button>`}).join('')}</div>`;
-  return h+`<h3>Postoje${pick?`, odjazd ${hmDay(pick[0])}`:''}</h3><div class="way">${stopRows(S.st.map((v,i)=>[v,pick?o+(i<x?a.dep[i]:a.arr[i]):a.arr[i]]),!pick)}</div>`;
+  for(const[y,ds]of by)h+=`<h3>Odjazdy, kierunek ${esc(ST[y][0])}</h3><div class="act times">${ds.map(d=>{const n=dayName(d[0]);return`<button data-pick="${d[0]}" aria-pressed="${d===pick}">${hm(d[0])}${n?` <small>${n}</small>`:''}${opoTag(depLate(d))}</button>`}).join('')}</div>`;
+  return h+`<p>${r.runs.every(q=>T.poc[q.g][8])?onlyDays({8:[...new Set(r.runs.flatMap(q=>T.poc[q.g][8]))]}).replace(/^k/,'K'):r.n?r.n+' dziennie w obu kierunkach':'Kursuje w wybrane dni'}. ${kmText(S.km[x])} km, ${minText(a.arr[x])}.${a.fx&&(ST[r.x][3]|ST[r.y][3])&32?' Za granicą pokazujemy tylko przystanek przy granicy i końcowy, godziny według czasu polskiego.':''}</p>`;
 }
 // Odcinki tego samego koloru łączymy raz w długie ciągi: mniej kresek do malowania w każdej klatce.
 function chains(R){
@@ -1558,32 +1586,41 @@ function hopLine(h){
 }
 function liveList(t){
   if(LIVE.T!==T){LIVE.T=T;LIVE.b=null;LIVE.rail=[];const Q=T.trip;for(let i=0;i<Q.run.length;i++){const g=T.poc[Q.run[i].g];if(!g[2]&&!['TRAM','BUS','FLIX'].includes(T.ag[g[0]][0]))LIVE.rail.push(i)}}
-  const b=Math.floor(t/2);if(LIVE.b===b)return LIVE.list;LIVE.b=b;LIVE.list=[];const Q=T.trip,t0=2*b,t1=t0+2;
-  for(let d=dayOf(t)-2;d<=dayOf(t);d++){const rd=realDay(d);for(const i of LIVE.rail){if(!(Q.mask[i]>>>rd&1))continue;const r=Q.run[i],s=1440*d+Q.st[i];if(s<=t1&&s+r.arr[r.arr.length-1]>=t0)LIVE.list.push({i,d,s,r,h:0})}}
+  const ver=liveVer(),b=Math.floor(t/2)+'|'+ver;if(LIVE.b===b)return LIVE.list;LIVE.b=b;LIVE.list=[];const Q=T.trip,t0=2*Math.floor(t/2),t1=t0+2;
+  for(let d=dayOf(t)-2;d<=dayOf(t);d++){const rd=realDay(d);for(const i of LIVE.rail){if(!(Q.mask[i]>>>rd&1))continue;const r=Q.run[i],s=1440*d+Q.st[i];if(s>t1||s+r.arr[r.arr.length-1]+(ver?1e3:0)<t0)continue;const q={i,d,s,r,h:0};if(s+liveTimes(q).arr[r.arr.length-1]>=t0)LIVE.list.push(q)}}
   return LIVE.list;
 }
+// godziny kursu z opóźnieniami; na suwaku i w tempie 60× zostaje sam rozkład
+const liveVer=()=>sel&&sel.type==='live'&&LIVE.own||!opoOn()?0:OPO.t;
+function liveTimes(q){
+  const w=liveVer();if(q.w===w)return q;q.w=w;const r=q.r,v=w?opoVec(q.i,q.d):0;q.off=v==='x';q.arr=r.arr;q.dep=r.dep;if(!v||q.off)return q;
+  const n=r.arr.length-1,A=[r.arr[0]],D=[];let z=0,o=0,m=0;const at=e=>{while(z<v.length&&v[z]<=e){o=+v[z+1]||0;z+=2}return o};
+  for(let i=0;i<=n;i++){if(i)A[i]=m=Math.max(m,r.arr[i]+at(2*i-1));if(i<n)D[i]=m=Math.max(m,r.dep[i]+at(2*i))}q.arr=A;q.dep=D;return q;
+}
+const LATE=[3,15],LATEC=['#FFB000','#dc241f'],lateCls=m=>m>=LATE[1]?1:m>=LATE[0]?0:-1; // poniżej 15 minut i od 15 minut
 // gdzie jest pociąg: [x, y, kąt] albo null, gdy nie jedzie lub jest już za granicą; q.h = numer postoju za nim, q.go = czy jedzie
 function livePos(q,t){
-  const r=q.r,x=t-q.s,n=r.S.hops.length;if(x<0||x>=r.arr[n])return null;
-  if(x<r.arr[q.h])q.h=0;while(q.h<n-1&&x>=r.arr[q.h+1])q.h++;
-  const o=hopLine(r.S.hops[q.h]),L=o.L,all=L[L.length-1],a=r.dep[q.h],m=r.arr[q.h+1]-a;q.go=x>=a;
+  const r=q.r,x=t-q.s,n=r.S.hops.length,{arr,dep}=liveTimes(q);q.late=0;if(q.off||x<0||x>=arr[n])return null;
+  if(x<arr[q.h])q.h=0;while(q.h<n-1&&x>=arr[q.h+1])q.h++;
+  const o=hopLine(r.S.hops[q.h]),L=o.L,all=L[L.length-1],a=dep[q.h],m=arr[q.h+1]-a;q.go=x>=a;q.late=Math.round(q.go?arr[q.h+1]-r.arr[q.h+1]:a-r.dep[q.h]);
   const l=q.go&&m>0?all*(x-a)/m:0;let lo=0,hi=L.length-1;while(hi-lo>1){const c=lo+hi>>1;if(L[c]<=l)lo=c;else hi=c}
   if(o.off[hi])return null;const u=o.p[lo],v=o.p[hi],f=L[hi]>L[lo]?(l-L[lo])/(L[hi]-L[lo]):0;
   return[u[0]+(v[0]-u[0])*f,u[1]+(v[1]-u[1])*f,Math.atan2(v[1]-u[1],v[0]-u[0])];
 }
 const isLive=q=>LIVE.pick&&q.i===LIVE.pick.i&&q.d===LIVE.pick.d;
+function trainMark(q,p,x,y,big,late){
+  const col=colAg(T.poc[q.r.g]),fill=theme===THEMES.dark&&onDark[col]||col,r=Math.max(3.4,Math.min(6.5,2.6+k*.09))+(big?2:0),l=(k<7?0:Math.min(11,2+k*.12))+(big&&k>=7?2:0),dx=Math.cos(p[2])*l,dy=Math.sin(p[2])*l;
+  const lay=(col,e)=>{c.beginPath();if(l){c.lineCap='round';c.moveTo(x-dx,y-dy);c.lineTo(x+dx,y+dy);c.strokeStyle=col;c.lineWidth=2*(r+e);c.stroke()}else{c.arc(x,y,r+e,0,7);c.fillStyle=col;c.fill()}};
+  if(late>=0){lay(theme.bg,5);lay(LATEC[late],3.6)}else if(big)lay(theme.bg,3.5);lay(big?theme.ink:theme.bg,1.5);lay(fill,0);
+}
 function drawLive(){
-  LIVE.pts=[];if(!T)return;const t=liveNow(),R=Math.max(3.4,Math.min(6.5,2.6+k*.09)),len=k<7?0:Math.min(11,2+k*.12),dark=theme===THEMES.dark;let own=null;
-  c.globalAlpha=1;c.strokeStyle=theme.bg;
-  const one=(q,p,x,y,big)=>{const g=T.poc[q.r.g],col=colAg(g),r=big?R+2:R,l=big&&len?len+2:len;c.beginPath();
-    if(l){const dx=Math.cos(p[2])*l,dy=Math.sin(p[2])*l;c.lineCap='round';c.moveTo(x-dx,y-dy);c.lineTo(x+dx,y+dy);c.strokeStyle=big?theme.ink:theme.bg;c.lineWidth=2*r+3;c.stroke();c.strokeStyle=dark&&onDark[col]||col;c.lineWidth=2*r;c.stroke()}
-    else{c.arc(x,y,r,0,7);c.fillStyle=dark&&onDark[col]||col;c.strokeStyle=big?theme.ink:theme.bg;c.lineWidth=big?3:2;c.stroke();c.fill()}};
+  LIVE.pts=[];if(!T)return;const t=liveNow(),top=[];let own=null;c.globalAlpha=1;
   for(const q of liveList(t)){
     const g=T.poc[q.r.g];if(T.ag[g[0]][0]==='METRO'&&k<14&&!isLive(q)||LIVE.only&&liveKind(g)!==LIVE.only&&!isLive(q))continue;
     const p=livePos(q,t);if(!p)continue;const x=X(p[0]),y=Y(p[1]);if(x<-30||y<-30||x>W+30||y>H+30)continue;
-    LIVE.pts.push([q,x,y]);if(isLive(q))own=[q,p,x,y];else one(q,p,x,y,false);
+    LIVE.pts.push([q,x,y]);const z=lateCls(q.late);if(isLive(q))own=[q,p,x,y,true,z];else if(z>=0)top.push([q,p,x,y,false,z]);else trainMark(q,p,x,y,false,-1);
   }
-  if(own)one(...own,true);
+  top.sort((a,b)=>a[5]-b[5]);for(const a of top)trainMark(...a);if(own)trainMark(...own); // spóźnione na wierzchu
 }
 function pickLive(x,y,m){let b=null;for(const[q,px,py]of LIVE.pts){const d=Math.hypot(px-x,py-y);if(d<m){m=d;b={type:'train',i:q.i,d:q.d}}}return b}
 function chooseLive(q){
@@ -1591,18 +1628,24 @@ function chooseLive(q){
   if(q){const r=T.trip.run[q.i],g=T.poc[r.g],edges=[];for(const h of r.S.hops)T.path(h).forEach((v,n,l)=>{if(n)edges.push({key:edgeKey(l[n-1],v),u:l[n-1],v})});LIVE.hl={legs:[{parts:[{g,col:colAg(g),edges,ids:[]}]}]}}
   liveInfo();ask();
 }
+// co pociąg robi teraz, jednym zdaniem; wcześniej trzeba wywołać livePos
+function trainAt(q,t){
+  const x=t-q.s,S=q.r.S.st,N=S.length-1;if(q.off)return'';
+  return x<q.dep[0]?`Rusza o ${hmDay(q.s+q.dep[0])}`:x>=q.arr[N]?`Dojechał o ${hm(q.s+q.arr[N])}`:q.go?`Następna stacja: ${esc(ST[S[q.h+1]][0])}, ${hm(q.s+q.arr[q.h+1])}`:`Stoi na stacji ${esc(ST[S[q.h]][0])}, odjazd ${hm(q.s+q.dep[q.h])}`;
+}
 function liveInfo(){
   if(!T){$('ln').textContent='Wczytuję rozkład…';return}
-  const t=liveNow(),by=new Map();let n=0;for(const q of liveList(t)){if(!livePos(q,t))continue;const g=T.poc[q.r.g],kd=liveKind(g),e=by.get(kd)||{n:0,g};e.n++;by.set(kd,e);if(T.ag[g[0]][0]!=='METRO')n++}
-  $('ln').textContent=`${n} ${n%10>1&&n%10<5&&(n%100<10||n%100>20)?'pociągi':'pociągów'} w trasie. Pozycje z rozkładu, bez opóźnień.`;
+  const t=liveNow(),by=new Map();let n=0;const lt=[0,0];for(const q of liveList(t)){if(!livePos(q,t))continue;const z=lateCls(q.late);if(z>=0)lt[z]++;const g=T.poc[q.r.g],kd=liveKind(g),e=by.get(kd)||{n:0,g};e.n++;by.set(kd,e);if(T.ag[g[0]][0]!=='METRO')n++}
+  $('ln').textContent=`${n} ${n%10>1&&n%10<5&&(n%100<10||n%100>20)?'pociągi':'pociągów'} w trasie. ${liveVer()?`Pozycje z rozkładu i opóźnień PKP PLK, stan na ${clockF.format(OPO.t)}.`:'Pozycje z rozkładu, bez opóźnień.'}`;
+  $('ld').hidden=!liveVer();$('ld').innerHTML=['poniżej 15 min','15 min i więcej'].map((w,i)=>`<span><i style="border-color:${LATEC[i]}"></i>Opóźnione ${w}<b>${lt[i]}</b></span>`).join('');
   const foc=document.activeElement&&document.activeElement.dataset.only;
   $('lk').innerHTML=[...by].sort((a,b)=>b[1].n-a[1].n).map(([kd,e])=>`<button type="button" data-only="${esc(kd)}" aria-pressed="${LIVE.only===kd}"><i style="background:${cssCol(colAg(e.g))}"></i><span>${esc(kd)}</span><small>${e.n}</small></button>`).join('');
   if(foc){const f=[...$('lk').children].find(b=>b.dataset.only===foc);if(f)f.focus()}
   const P=LIVE.pick,el=$('lt');el.hidden=!P;if(!P){el.innerHTML='';return}
-  const r=T.trip.run[P.i],g=T.poc[r.g],q={i:P.i,d:P.d,s:1440*P.d+T.trip.st[P.i],r,h:0},x=t-q.s,S=r.S.st,N=S.length-1,no=T.naz[T.trip.nm[P.i]];livePos(q,t);
-  const at=x<0?`Rusza o ${hm(q.s)}`:x>=r.arr[N]?`Dojechał o ${hm(q.s+r.arr[N])}`:q.go?`Następna stacja: ${esc(ST[S[q.h+1]][0])}, ${hm(q.s+r.arr[q.h+1])}`:`Stoi na stacji ${esc(ST[S[q.h]][0])}, odjazd ${hm(q.s+r.dep[q.h])}`;
+  const r=T.trip.run[P.i],g=T.poc[r.g],q={i:P.i,d:P.d,s:1440*P.d+T.trip.st[P.i],r,h:0},x=t-q.s,S=r.S.st,N=S.length-1,no=T.naz[T.trip.nm[P.i]];livePos(q,t);const z=lateCls(q.late);
+  const at=trainAt(q,t);
   const open_=el.querySelector('details')&&el.querySelector('details').open,sc=el.querySelector('ol')?el.querySelector('ol').scrollTop:0;
-  el.innerHTML=`${trainHead(g,no)}<p class="nx">${esc(ST[S[0]][0])} – ${esc(ST[S[N]][0])}</p><p>${at}</p><details${open_?' open':''}><summary>Wszystkie stacje (${S.length})</summary><ol tabindex="0">${S.map((v,n)=>`<li${x>=r.dep[n]||n===N&&x>=r.arr[n]?' class="was"':''}><span>${esc(ST[v][0])}</span><time>${hm(q.s+(n?r.arr[n]:0))}</time></li>`).join('')}</ol></details>`;
+  el.innerHTML=`${trainHead(g,no)}<p class="nx">${esc(ST[S[0]][0])} – ${esc(ST[S[N]][0])}</p><p>${at}</p>${q.off?`<p>${opoTag('x')}</p>`:z>=0?`<p><span class="opo l${z}">opóźniony ${minText(q.late)}</span></p>`:''}<details${open_?' open':''}><summary>Wszystkie stacje (${S.length})</summary><ol tabindex="0">${S.map((v,n)=>`<li${x>=q.dep[n]||n===N&&x>=q.arr[n]?' class="was"':''}><span>${esc(ST[v][0])}</span><time>${hm(q.s+(n?q.arr[n]:q.dep[0]))}</time></li>`).join('')}</ol></details>`;
   if(sc)el.querySelector('ol').scrollTop=sc;
 }
 // odświeżamy tak często, żeby pociąg przesuwał się najwyżej o około pół piksela
@@ -1639,7 +1682,7 @@ const trainRows=()=>{if(!T)return'<li><p>Wczytuję rozkład…</p></li>';const l
   return l.map(([,e,q])=>{const S=q.r.S.st;return`<li><button type="button" data-i="${q.i}" data-d="${q.d}">${pill(e.g[1]||T.ag[e.g[0]][0],colAg(e.g))}<span><b>${esc(e.no)}</b><small>${esc(ST[S[0]][0])} – ${esc(ST[S[S.length-1]][0])}</small><small>${q.on?'jedzie teraz':'rusza '+hmDay(q.s)}</small></span></button></li>`}).join('')};
 function trainGo(b){
   const q={type:'train',i:+b.dataset.i,d:+b.dataset.d},r=T.trip.run[q.i];$('tq').value=T.naz[T.trip.nm[q.i]];$('tr').innerHTML='';$('tq').blur();chooseLive(q);
-  const p=livePos({r,s:1440*q.d+T.trip.st[q.i],h:0},liveNow());
+  const p=livePos({i:q.i,d:q.d,r,s:1440*q.d+T.trip.st[q.i],h:0},liveNow());
   if(p){const n=Math.max(k,12),[l,t,rr,b]=room();fly(n,p[0]-(l-rr)/2/n,p[1]-(t-b)/2/n)}
   else{const x=[1e9,1e9,-1e9,-1e9];for(const v of r.S.st)if(!(ST[v][3]&32)){x[0]=Math.min(x[0],ST[v][1]);x[1]=Math.min(x[1],ST[v][2]);x[2]=Math.max(x[2],ST[v][1]);x[3]=Math.max(x[3],ST[v][2])}frame(x)}
 }
@@ -1849,7 +1892,7 @@ const demo={a:'<path d="M2 9H50" stroke="var(--demo)" stroke-width="6"/>',b:'<pa
 $('rows').innerHTML=Object.keys(STATUS).map(s=>`<label for="s-${s}"><input type="checkbox" id="s-${s}" checked><svg width="52" height="18" aria-hidden="true">${demo[s]}</svg><span>${STATUS[s]}</span><small>${Math.round(km[s]/(km[s]>1000?100:10))*(km[s]>1000?100:10)} km</small></label>`).join('');
 if(TM)$('rows').insertAdjacentHTML('beforeend',`<label for="s-t"><input type="checkbox" id="s-t" checked><svg width="52" height="18" aria-hidden="true"><path d="M2 9H50" stroke="var(--demo)" stroke-width="2.4"/><circle cx="26" cy="9" r="3" fill="var(--card)" stroke="var(--ink)" stroke-width="1.4"/></svg><span>Tramwaje</span><small>po zbliżeniu</small></label>`);
 if(PK.length){$('rows').insertAdjacentHTML('beforeend',`<label for="s-o"><input type="checkbox" id="s-o" checked><svg width="52" height="18" aria-hidden="true"><path d="M2 9H50" stroke="var(--demo)" stroke-width="1.7" opacity=".5"/><circle cx="26" cy="9" r="2.3" fill="var(--card)" stroke="var(--ink)" stroke-width="1.2"/></svg><span>Autobusy</span><small>po zbliżeniu</small></label>`);$('s-o').onchange=e=>{show.o=e.target.checked;ask()}}
-if(FM){$('rows').insertAdjacentHTML('beforeend',`<label for="s-f"><input type="checkbox" id="s-f" checked><svg width="52" height="18" aria-hidden="true"><rect x="20" y="3" width="12" height="12" rx="3" fill="${FXC}" stroke="var(--ink)" stroke-width="1.2"/></svg><span>FlixBus</span><small>pusty: sezonowy</small></label><p class="dwl"><svg width="52" height="18" aria-hidden="true"><rect x="20" y="3" width="12" height="12" rx="3" fill="${DWC}" stroke="var(--ink)" stroke-width="1.2"/></svg><span>Wspólny dworzec lub główny przystanek</span></p>`);$('s-f').onchange=e=>{show.f=e.target.checked;ask()}}
+if(FM){$('rows').insertAdjacentHTML('beforeend',`<label for="s-f"><input type="checkbox" id="s-f" checked><svg width="52" height="18" aria-hidden="true"><rect x="20" y="3" width="12" height="12" rx="3" fill="${FXC}" stroke="var(--ink)" stroke-width="1.2"/></svg><span>FlixBus</span><small>pusty: sezonowy</small></label><p class="dwl"><svg width="52" height="18" aria-hidden="true"><rect x="17.5" y=".6" width="17" height="17" rx="4" fill="${DWC}" stroke="var(--ink)" stroke-width="1.2"/><path transform="translate(26 9.1) scale(1.22)" fill="#1d2433" fill-rule="evenodd" d="${BUSD}"/></svg><span>Wspólny dworzec lub główny przystanek</span></p>`);$('s-f').onchange=e=>{show.f=e.target.checked;ask()}}
 if(TM)$('s-t').onchange=e=>{show.t=e.target.checked;ask()};
 $('rows').insertAdjacentHTML('afterend',`<details class="sub"><summary>Szczegóły mapy</summary><label for="s-w"><input type="checkbox" id="s-w" checked><svg width="52" height="18" aria-hidden="true"><path d="M2 12C12 2 20 16 30 8S44 6 50 9" fill="none" stroke="#9cc4e0" stroke-width="5" stroke-linecap="round"/></svg><span>Rzeki, jeziora i morze</span></label><label for="s-z"><input type="checkbox" id="s-z" checked><svg width="52" height="18" aria-hidden="true"><rect x="6" y="2" width="40" height="14" rx="4" fill="#a9cf98"/></svg><span>Lasy i parki</span></label><label for="s-g"><input type="checkbox" id="s-g" checked><svg width="52" height="18" aria-hidden="true"><path d="M3 9H50" stroke="#a287b8" stroke-width="2.5" stroke-dasharray="9 5"/></svg><span>Granice województw</span></label><label for="s-lt"><input type="checkbox" id="s-lt" checked><svg width="52" height="22" viewBox="0 -2 52 22" aria-hidden="true"><circle cx="26" cy="9" r="10" fill="#3f5f8f"/><path transform="translate(26 9) rotate(45) scale(.9)" fill="#fff" d="M0-7.2C.8-7.2 1.2-6 1.2-4.8V-2L7 1.9V3.5L1.2 1.7V4.7L3 6.1V7.2L0 6.4-3 7.2V6.1L-1.2 4.7V1.7L-7 3.5V1.9L-1.2-2V-4.8C-1.2-6-.8-7.2 0-7.2Z"/></svg><span>Lotniska</span></label><label for="s-wn"><input type="checkbox" id="s-wn" checked><svg width="52" height="18" aria-hidden="true"><text x="26" y="14" text-anchor="middle" font-size="14" font-style="italic" fill="currentColor">Wisła</text></svg><span>Nazwy wód, lasów i parków</span></label></details>`);const NAT=['w','z','wn','g','lt'],NAT1=['w','z','g','lt'];$('s-g').onchange=e=>{show.g=e.target.checked;natura()};$('s-lt').onchange=e=>{show.lt=e.target.checked;natura()};const natura=()=>{$('s-wn').disabled=!show.w&&!show.z;nl=null;nwP=null;$('plain').textContent=NAT1.some(n=>show[n])?'Prosta mapa':'Pełna mapa';store('mapa-krajobraz',NAT.map(n=>show[n]?1:0).join(''));krajobraz();ask()};$('s-wn').onchange=e=>{show.wn=e.target.checked;natura()};$('s-z').onchange=e=>{show.z=e.target.checked;natura()};$('s-w').onchange=e=>{show.w=e.target.checked;natura()};
 const got=new Set(),grab=async l=>{for(const u of l){if(got.has(u))continue;got.add(u);try{await script(u)}catch{got.delete(u)}await new Promise(r=>idle(r))}},krajobraz=()=>idle(async()=>{if(show.g||show.lt){await grab(['szczegoly.js']);self.onSzczegoly()}if(show.g&&!GR){await grab(['woj.js']);if(self.WOJ&&!GR)granice()}if(show.w)await grab(show.wn?['woda/kraj.js','woda/nazwy.js']:['woda/kraj.js']);if(show.z)await grab(show.wn?['las/kraj.js','las/nazwy.js']:['las/kraj.js'])});
