@@ -44,12 +44,31 @@ function convert(live,src){
   return{plik:{v:1,t:new Date(live.timestamp).toISOString(),d},n};
 }
 
-async function main(){
-  let live;if(localPath)live=JSON.parse(fs.readFileSync(localPath,'utf8'));else{const r=await fetch(URL_,{signal:AbortSignal.timeout(90000)});if(!r.ok)throw new Error('Serwer danych odpowiedział '+r.status);live=await r.json()}
+async function pobierz(tag){
+  const r=await fetch(URL_,{headers:tag?{'If-None-Match':tag}:{},signal:AbortSignal.timeout(60000)});if(r.status===304)return{tag};if(!r.ok)throw new Error('Serwer danych odpowiedział '+r.status);
+  return{live:await r.json(),tag:r.headers.get('etag')};
+}
+function zapisz(live,src,outPath){
   if(!Array.isArray(live.trip_updates)||!live.timestamp)throw new Error('Nieznany format danych');
-  const{plik,n}=convert(live,fs.readFileSync(trainsPath,'utf8'));
+  const{plik,n}=convert(live,src);
   if(n.wszystkie>200&&n.dopasowane<n.wszystkie*.5)throw new Error('Za mało dopasowanych pociągów, rozkład mapy jest pewnie nieaktualny: '+JSON.stringify(n));
-  fs.writeFileSync(outPath,JSON.stringify(plik));console.log('stan na',plik.t,JSON.stringify(n),fs.statSync(outPath).size,'B');
+  fs.writeFileSync(outPath,JSON.stringify(plik));console.log('stan na',plik.t,JSON.stringify(n),fs.statSync(outPath).size,'B');return plik.t;
+}
+// Praca ciągła: MINUTY=170 CO=3 WYSLIJ="polecenie" – co kilka minut sprawdza źródło i wysyła plik, gdy są nowe dane.
+// Błąd (np. plik ucięty w połowie) nie przerywa pracy: po 30 sekundach próbuje jeszcze raz.
+async function ciagle(src,min){
+  const co=(+process.env.CO||3)*6e4,end=Date.now()+min*6e4,cmd=process.env.WYSLIJ;let tag=null,was='',ok=0;
+  for(;;){
+    const t0=Date.now();let zle=0;
+    try{const q=await pobierz(tag);if(q.live){const t=zapisz(q.live,src,outPath);if(t!==was){if(cmd)require('child_process').execSync(cmd,{stdio:'inherit',timeout:60000});was=t}}else console.log(new Date().toISOString(),'bez zmian');tag=q.tag;ok++}
+    catch(e){tag=null;zle=1;console.log(new Date().toISOString(),'błąd:',e.message)}
+    const wait=Math.max(1e3,t0+(zle?Math.min(co,3e4):co)-Date.now());if(Date.now()+wait>end)break;await new Promise(r=>setTimeout(r,wait));
+  }
+  if(!ok)throw new Error('Ani razu nie udało się pobrać danych');
+}
+async function main(){
+  const src=fs.readFileSync(trainsPath,'utf8'),min=+process.env.MINUTY||0;if(min)return ciagle(src,min);
+  zapisz(localPath?JSON.parse(fs.readFileSync(localPath,'utf8')):(await pobierz()).live,src,outPath);
 }
 if(require.main===module)main().catch(e=>{console.error(e.message);process.exit(1)});
 module.exports={convert};

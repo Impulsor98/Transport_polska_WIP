@@ -1,10 +1,12 @@
 # Pobiera opóźnienia pociągów i zapisuje mały plik w gałęzi „live”, skąd czyta go mapa na GitHub Pages.
-# Uruchamia się co kilka minut. W prywatnym repozytorium przekroczyłoby to darmowy limit minut, więc wtedy wyłącz harmonogram.
+# Harmonogram GitHuba spóźnia się nawet o godzinę, dlatego jedno uruchomienie pracuje prawie 3 godziny i sprawdza dane co 3 minuty.
+# Kolejne czeka w kolejce i rusza, gdy poprzednie skończy. Aby to zatrzymać: Actions → Opóźnienia pociągów → Disable workflow.
+# W prywatnym repozytorium przekroczyłoby to darmowy limit minut.
 name: Opóźnienia pociągów
 on:
   workflow_dispatch:
   schedule:
-    - cron: '3-58/5 * * * *'
+    - cron: '7,37 * * * *'
   push:
     branches: [main]
     paths: ['.github/workflows/opoznienia.yml', 'narzedzia/opoznienia/**', trains.js]
@@ -12,11 +14,11 @@ permissions:
   contents: write
 concurrency:
   group: opoznienia
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name != 'schedule' }} # nowa wersja i ręczne uruchomienie zaczynają od razu
 jobs:
   pobierz:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v5
         with:
@@ -24,13 +26,10 @@ jobs:
             trains.js
             narzedzia/opoznienia
           sparse-checkout-cone-mode: false
-      - run: mkdir -p wynik && node narzedzia/opoznienia/pobierz.js trains.js wynik/opoznienia.json
-      - name: Zapisz w gałęzi live
-        working-directory: wynik
+      - name: Pobieraj co 3 minuty i zapisuj w gałęzi live
         env:
           TOKEN: ${{ github.token }}
-        run: |
-          git init -q -b live
-          git add opoznienia.json
-          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -q -m "Opóźnienia"
-          git push -q --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" live
+          MINUTY: 170
+          CO: 3
+          WYSLIJ: bash narzedzia/opoznienia/wyslij.sh
+        run: mkdir -p wynik && node narzedzia/opoznienia/pobierz.js trains.js wynik/opoznienia.json
