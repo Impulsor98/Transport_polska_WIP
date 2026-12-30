@@ -8,7 +8,7 @@ if(TM){for(const s of TM.st)DATA.stations.push([s[0],s[1],s[2],129,s[3]]);for(co
 // Autobusy: miasta i regiony leżą w osobnych plikach (bus/*.js). Doczytujemy je dopiero przy zbliżeniu, wyszukaniu przystanku albo na potrzeby trasy.
 const BUSC='#7B3FA0',PKSC='#8A4B14',GPAC='#DB001B',busCol=(p,n)=>/^(Gmina|Powiat |KM |MZK|MKS|ZKKM|ZKG|GZK|Kombus|GTV|Komunikacja miejska|Związek|Wodzisławska)/.test(p.ag[n]||'')?BUSC:p.col,NTC=CT.length,PK=(TM&&self.PACKS||[]).map((p,i)=>({...p,i,col:p.k==='grodzisk'?GPAC:p.u?BUSC:PKSC,ct:p.city>=0?p.city:CT.push([p.name,p.u?BUSC:PKSC,0,0])-1,has:new Set(p.cells),ids:[],l0:-1,geo:false,rj:false,bad:false,box:p.box,l:[],near:new Map(),local:null})),PKK=new Map(PK.map(p=>[p.k,p]));
 // FlixBus: tylko przystanki, trasy rysujemy dopiero po wybraniu. Flaga 1024, zagraniczne miasta wspólne z koleją mają jej numer.
-const FN=DATA.stations.length,FM=self.FLIX&&FLIX.n===FN?FLIX:null,FXC='#4FA800';
+const FN=DATA.stations.length,FM=self.FLIX&&FLIX.n===FN?FLIX:null,FXC='#4FA800',PLC='#C8102E',POL=new Set(FM&&FM.pol?FM.pol.map(i=>FN+i):[]); // POL: przystanki, z których w tej warstwie jeździ tylko PKS Polonus
 if(FM){for(const s of FM.st)DATA.stations.push([s[0],s[1],s[2],s[5]?1024:1025|s[3],-1,s[4],s[5]]);DATA.alias=Object.assign(DATA.alias||{},FM.alias)}
 const {stations:ST,lines:LN,notes:NT,segs:SG,border:BD,tracks:TR}=DATA;
 // PN = pierwszy numer dla przystanków z paczek, NMAX = ile ich będzie, gdy wczytamy wszystkie
@@ -16,7 +16,7 @@ const PN=ST.length,NMAX=PN+PK.reduce((a,p)=>a+p.n,0),stZero=ST.length;
 const $=id=>document.getElementById(id),cv=$('map');let c=cv.getContext('2d');
 const STATUS={a:'Czynna',b:'W budowie',r:'W remoncie',u:'Nieużywana'};
 const HINT={a:'',b:'przerywana',r:'gwiazdki',u:'pusta w środku'};
-const show={a:true,b:true,r:true,u:true,t:true,o:true,f:true,w:true,wn:true,z:true,g:true,lt:true};
+const show={a:true,b:true,r:true,u:true,t:true,o:true,f:true,p:true,w:true,wn:true,z:true,g:true,lt:true};
 const isFx=i=>(ST[i][3]&1056)===1024;
 // HUB: przystanek FlixBusa → [1 = dworzec autobusowy, słupki innych przewoźników]; mateOf: taki słupek → przystanek FlixBusa. Na mapie i w karcie to jedno miejsce.
 // autobus widziany od przodu: znaczek wspólnego dworca i głównego przystanku
@@ -34,9 +34,9 @@ const LV=new Map(),TOWN=new Map(),farK=new Float32Array(NMAX);let farOn=false;if
 // „Szczecin, dworzec autobusowy” → „Szczecin Dw. autobusowy”: miasto zawsze, reszta skrótem
 const skrot=n=>{const c=n.indexOf(',');if(c<0)return n;const m=n.slice(0,c).replace('Gorzów Wielkopolski','Gorzów Wlkp.').replace('Mazowiecka','Maz.').replace('Mazowiecki','Maz.');
   return m+' '+cap(n.slice(c+1).trim().replace(/^ul\. /i,'').replace(/dworzec/i,'Dw.').replace(/osiedle/i,'Os.').replace(/^plac /i,'pl. ').replace(/^Lotnisko Chopina$/,'Lotnisko'))};
-const lbl=i=>TOWN.has(i)?TOWN.get(i):LV.has(i)&&HUB.has(i)?LV.get(i)[1]:HUB.has(i)?lone[i]?ST[i][0]:skrot(ST[i][0]):ST[i][3]&1024?'FLIXBUS '+(fxCnt[town(i)]===1?town(i):skrot(ST[i][0])):ST[i][0];
+const lbl=i=>TOWN.has(i)?TOWN.get(i):LV.has(i)&&HUB.has(i)?LV.get(i)[1]:HUB.has(i)?lone[i]?ST[i][0]:skrot(ST[i][0]):ST[i][3]&1024?POL.has(i)?LV.has(i)?LV.get(i)[1]:ST[i][0]:'FLIXBUS '+(fxCnt[town(i)]===1?town(i):skrot(ST[i][0])):ST[i][0];
 const isBus=i=>!!(ST[i][3]&256),busL=l=>LN[l][6]===1,stopWord=i=>isBus(i)?'autobus':stSegs[i].some(s=>busL(s.line))?'tramwaj i autobus':'tramwaj';
-const isTram=i=>!!(ST[i][3]&128),full=i=>ST[i][0]+(isTram(i)?', '+(isBus(i)?ST[i][4]?'autobus, '+CT[ST[i][4]][0]:'autobus':CT[ST[i][4]][0].startsWith('Śląsk')?'tramwaj':CT[ST[i][4]][0]):isFx(i)&&!HUB.has(i)?', FlixBus':''),both=i=>ST[i][0]+(isFx(i)?HUB.has(i)?'':' (FlixBus)':isTram(i)?' ('+stopWord(i)+')':'');
+const isTram=i=>!!(ST[i][3]&128),full=i=>ST[i][0]+(isTram(i)?', '+(isBus(i)?ST[i][4]?'autobus, '+CT[ST[i][4]][0]:'autobus':CT[ST[i][4]][0].startsWith('Śląsk')?'tramwaj':CT[ST[i][4]][0]):isFx(i)&&!HUB.has(i)?POL.has(i)?', Polonus':', FlixBus':''),both=i=>ST[i][0]+(isFx(i)?HUB.has(i)?'':POL.has(i)?' (Polonus)':' (FlixBus)':isTram(i)?' ('+stopWord(i)+')':'');
 let W=0,H=0,dpr=1,k=1,tx=0,ty=0,kMin=.3,sel=null,theme={},queued=false,labels=[];
 const kMax=1000,FONT='Figtree,"Segoe UI",system-ui,sans-serif';
 const at=v=>v<0?-v-1:v;
@@ -175,7 +175,7 @@ function drawStars(s,w,p){
     run+=d;
   }
 }
-const stationOn=i=>TOWN.has(i)?show.o:isFx(i)?show.f||show.o&&HUB.has(i):isBus(i)?show.o:isTram(i)?show.t||show.o&&stSegs[i].some(s=>busL(s.line)):stSegs[i].some(s=>show[s.st])||!stSegs[i].length;
+const stationOn=i=>TOWN.has(i)?show.o:isFx(i)?(POL.has(i)?show.p:show.f)||show.o&&HUB.has(i):isBus(i)?show.o:isTram(i)?show.t||show.o&&stSegs[i].some(s=>busL(s.line)):stSegs[i].some(s=>show[s.st])||!stSegs[i].length;
 
 // Poświata konturu leży na osobnej warstwie pod mapą. W ruchu przeglądarka tylko ją skaluje, na nowo rysujemy ją po zatrzymaniu.
 function netSegs(mx,my,w){
@@ -316,8 +316,8 @@ function lotCard(q){
   if(m!=null&&!(wait&&far))h+=`<div class="act">${going?`<button class="main" data-add="${m}">Dodaj do trasy</button>`:`<button class="main" data-to="${m}">Trasa na lotnisko</button><button data-from="${m}">Trasa z lotniska</button>`}</div>`;
   if(wait)return h+'<p role="status">Wczytuję przystanki…</p>';if(!l.length)return h;
   const ic=d=>`<svg viewBox="-7 -7 14 14" aria-hidden="true"><path fill-rule="evenodd" d="${d}"/></svg>`;
-  return h+(far?`<p>Przy terminalu nie znam żadnego przystanku. Najbliższa stacja, ${kmText(l[0][1]*1.2)} km stąd:</p>`:'<h3 class="pkh" id="pkh">Przystanki:</h3>')+`<ul class="pk"${far?'':' aria-labelledby="pkh"'}>${l.map(([v])=>{const f=isFx(v)&&!HUB.has(v),t=isFx(v)?f?'FlixBus':'autobusy dalekobieżne':isTram(v)?stopWord(v):'kolej';
-    return`<li><button data-st="${v}"><i${f?' class="fx"':''}>${f?ic(COACHD):isFx(v)||isBus(v)?ic(BUSD):TRI}</i><span>${esc(ST[v][0])}<small>${t}</small></span><b aria-hidden="true">›</b></button></li>`}).join('')}</ul>`;
+  return h+(far?`<p>Przy terminalu nie znam żadnego przystanku. Najbliższa stacja, ${kmText(l[0][1]*1.2)} km stąd:</p>`:'<h3 class="pkh" id="pkh">Przystanki:</h3>')+`<ul class="pk"${far?'':' aria-labelledby="pkh"'}>${l.map(([v])=>{const f=isFx(v)&&!HUB.has(v),t=isFx(v)?f?POL.has(v)?'Polonus':'FlixBus':'autobusy dalekobieżne':isTram(v)?stopWord(v):'kolej';
+    return`<li><button data-st="${v}"><i${f?POL.has(v)?' class="po"':' class="fx"':''}>${f?ic(COACHD):isFx(v)||isBus(v)?ic(BUSD):TRI}</i><span>${esc(ST[v][0])}<small>${t}</small></span><b aria-hidden="true">›</b></button></li>`}).join('')}</ul>`;
 }
 function openLot(i){open({type:'port',id:i});const q=LOT[i];if(k<30||Math.abs(X(q.x)-W/2)>W/2||Math.abs(Y(q.y)-H/2)>H/2)fly(Math.max(k,40),q.x,q.y)}
 self.onSzczegoly=()=>{if(LOT.length||!self.LOTN)return;for(const[n,c,x,y,u,v,...d]of self.LOTN)LOT.push({n,c,x,y,u,v,d,key:fold(n+' '+c)});blNew=true;nwP=null;ask()};
@@ -450,7 +450,7 @@ function draw(){
   for(let j=pts.length-1;j>=0;j--){
     const[i,x,y]=pts[j],f=ST[i][3],hub=isTram(i)?!isBus(i)&&lineCount[i]>5:lineCount[i]>2||i<48;
     const r=isBus(i)?(.8+w*.2)*(.5+.5*dotA[i]):isTram(i)?(1+w*(hub?.4:.3))*(.5+.5*dotA[i]):((hub?1.02:.72)*w+(hub?1.6:.9)+(i<21?Math.max(0,1-z/4):0))*(.5+.5*dotA[i]);
-    if(isFx(i)||TOWN.has(i)){const bus_=!!HUB.get(i)||TOWN.has(i),q=Math.max(6.8,3.6+w*.8)*(.5+.5*dotA[i]);c.globalAlpha=dotA[i];c.beginPath();c.roundRect(x-q,y-q,2*q,2*q,q*.45);const hb=HUB.get(i)||TOWN.has(i),fc=hb?DWC:FXC,off=isFx(i)&&!(f&1)&&!(hb&&FM.hub[i-FN].length>1);c.fillStyle=off?theme.bg:fc;c.strokeStyle=theme.bg;c.lineWidth=3;c.stroke();c.fill();c.strokeStyle=off?fc:theme.ring;c.lineWidth=off?2:1.2;c.stroke();c.save();c.translate(x,y);c.scale(q/6.6,q/6.6);c.fillStyle=off?fc:bus_?'#1d2433':'#10220a';c.fill(bus_?BUSIC:COACH,'evenodd');c.restore();
+    if(isFx(i)||TOWN.has(i)){const bus_=!!HUB.get(i)||TOWN.has(i),q=Math.max(6.8,3.6+w*.8)*(.5+.5*dotA[i]);c.globalAlpha=dotA[i];c.beginPath();c.roundRect(x-q,y-q,2*q,2*q,q*.45);const hb=HUB.get(i)||TOWN.has(i),po=POL.has(i),fc=hb?DWC:po?PLC:FXC,off=isFx(i)&&!(f&1)&&!(hb&&FM.hub[i-FN].length>1);c.fillStyle=off?theme.bg:fc;c.strokeStyle=theme.bg;c.lineWidth=3;c.stroke();c.fill();c.strokeStyle=off?fc:theme.ring;c.lineWidth=off?2:1.2;c.stroke();c.save();c.translate(x,y);c.scale(q/6.6,q/6.6);c.fillStyle=off?fc:bus_?'#1d2433':po?'#fff':'#10220a';c.fill(bus_?BUSIC:COACH,'evenodd');c.restore();
       if(ring.has(i)){c.globalAlpha=1;c.beginPath();c.arc(x,y,q+6,0,7);c.strokeStyle='#dc241f';c.lineWidth=3;c.stroke()}pts[j][3]=q;continue}
     c.globalAlpha=dotA[i];c.beginPath();c.arc(x,y,live?r*.6:r,0,7);
     c.fillStyle=theme.bg;c.strokeStyle=f&1||f&8?theme.ring:theme.soft;c.lineWidth=Math.max(1.3,r*(hub?.42:.38));c.fill();c.stroke();
@@ -591,7 +591,7 @@ function addNear(list){
 addNear([...ST.keys()]);
 const status=s=>STATUS[s.st]+(s.note?'. '+esc(NT[s.note]):'');
 const kmText=d=>d<10?d.toFixed(1).replace('.',','):String(Math.round(d));
-const FXB='<span class="fxb">FlixBus</span>';
+const FXB='<span class="fxb">FlixBus</span>',POB='<span class="pob">Polonus</span>',fxB=v=>POL.has(v)?POB:FXB;
 const favShut=()=>{$('fav').open=false}; // lista ulubionych zwija się, gdy wchodzimy gdzie indziej
 function open(q){
   layAll();  if(q)favShut();
@@ -605,11 +605,11 @@ function open(q){
   else if(q.type==='track')h+=`<h2>${edge.get(q.key).every(busL)?'Trasa autobusów':edge.get(q.key).some(busL)?'Trasa tramwajów i autobusów':'Tory tramwajowe'}, ${esc(CT[ST[q.key%1e5][4]][0])}</h2><p>${esc(ST[Math.floor(q.key/1e5)][0])} – ${esc(ST[q.key%1e5][0])}. Jeżdżą tędy linie:</p><ul>${edge.get(q.key).map(l=>`<li><button data-line="${l}">${badge(l)}<span>${esc(LN[l][1])}</span></button></li>`).join('')}</ul>`;
   else if(q.type==='station'){
     const f=ST[q.id][3],by=new Map();for(const s of stSegs[q.id]){if(LN[s.line][4]==='z')continue;if(!by.has(s.line))by.set(s.line,[]);by.get(s.line).push(s)}
-    const kind=f&1024?(f&32?`Zagraniczny przystanek ${FXB}, położenie poglądowe`:isDw(q.id)?'Dworzec autobusowy':HUB.has(q.id)?`Przystanek ${FXB} i innych autobusów`:ST[q.id][6]?`Sezonowy przystanek ${FXB}`:`Przystanek ${FXB}`):f&128?'Przystanek '+(f&256?'autobusowy':stopWord(q.id)==='tramwaj'?'tramwajowy':'tramwajowy i autobusowy')+(f&512&&CT[ST[q.id][4]][0]==='Warszawa'?', 2. strefa biletowa':'')+', '+(f&256&&!ST[q.id][4]?'ZTM ':'')+esc(CT[ST[q.id][4]][0]):f&64?'Stacja metra':f&32?'Zagraniczna stacja końcowa, położenie poglądowe':f&2?'Przejście graniczne':f&8?'Stacja w budowie':f&1?'Stacja z czynnym peronem'+(f&16?', postój na żądanie':''):'Stacja bez pociągów pasażerskich';
+    const kind=f&1024?(f&32?`Zagraniczny przystanek ${FXB}, położenie poglądowe`:isDw(q.id)?'Dworzec autobusowy':HUB.has(q.id)?`Przystanek ${fxB(q.id)} i innych autobusów`:ST[q.id][6]?`Sezonowy przystanek ${FXB}`:`Przystanek ${fxB(q.id)}`):f&128?'Przystanek '+(f&256?'autobusowy':stopWord(q.id)==='tramwaj'?'tramwajowy':'tramwajowy i autobusowy')+(f&512&&CT[ST[q.id][4]][0]==='Warszawa'?', 2. strefa biletowa':'')+', '+(f&256&&!ST[q.id][4]?'ZTM ':'')+esc(CT[ST[q.id][4]][0]):f&64?'Stacja metra':f&32?'Zagraniczna stacja końcowa, położenie poglądowe':f&2?'Przejście graniczne':f&8?'Stacja w budowie':f&1?'Stacja z czynnym peronem'+(f&16?', postój na żądanie':''):'Stacja bez pociągów pasażerskich';
     const going=route.stops.some(v=>v!=null);if(q.up)h=`<div class="top"><button class="back" data-up="1" aria-label="Wróć: ${esc(q.up.name)}">←</button><span>${esc(q.up.name)}</span></div>`+h;
     h+=`<h2>${esc(ST[q.id][0])}</h2><p>${kind}${f&4?'. Położenie przybliżone':''}</p><div class="act">${going?`<button class="main" data-add="${q.id}">Dodaj do trasy</button>`:`<button class="main" data-from="${q.id}">Trasa stąd</button><button data-to="${q.id}">Trasa tutaj</button>`}${T&&!(f&32)&&T.at[q.id]&&T.at[q.id].length?`<button data-reach="${q.id}">Dokąd dojadę <span class="new">nowe</span></button>`:''}</div>`;
     const by1=near[q.id].filter(([i])=>!(f&128&&isTram(i))&&!mateOf.has(i)).sort((p,r)=>p[1]-r[1]).filter(([i],n,l)=>!isTram(i)||l.findIndex(([j])=>isTram(j)&&ST[j][0]===ST[i][0])===n),by2=[...by1.filter(([i])=>!isTram(i)),...by1.filter(([i])=>isTram(i)).slice(0,4)];
-    const nb=by2.length?`<h3>Tuż obok</h3><div class="act nb">${by2.map(([i])=>`<button data-st="${i}">${esc(ST[i][0])}${isTram(i)||isFx(i)?`${isFx(i)?HUB.has(i)?'':' '+FXB:` <small>${stopWord(i)}</small>`}`:''}</button>`).join('')}</div>`:'',rl=relList(q,nb);
+    const nb=by2.length?`<h3>Tuż obok</h3><div class="act nb">${by2.map(([i])=>`<button data-st="${i}">${esc(ST[i][0])}${isTram(i)||isFx(i)?`${isFx(i)?HUB.has(i)?'':' '+fxB(i):` <small>${stopWord(i)}</small>`}`:''}</button>`).join('')}</div>`:'',rl=relList(q,nb);
     h+=rl.includes(nb)?rl:rl+nb;
     h+=`<details class="rail"${by.size?'':' hidden'}><summary>${f&256?'Linie autobusowe':f&128?stopWord(q.id)==='tramwaj'?'Linie tramwajowe':'Linie tramwajowe i autobusowe':f&64?'Linie metra':'Tory kolejowe'} (${by.size})</summary><ul>`;
     for(const[l,ss]of by)h+=`<li><button data-line="${l}">${badge(l)}<span>${esc(LN[l][1])}</span></button>${f&128?'':ss.map(s=>`<p>${ss.length>1?between(s)+': '+status(s):status(s)}</p>`).join('')}</li>`;
@@ -740,7 +740,7 @@ function edgeLen(u,v){
   lens.set(key,l);return l;
 }
 // dalekobieżne: FlixBus oraz PKP Intercity (IC, TLK, EIC, EIP, EC), Leo Express i RegioJet
-const express=g=>['IC','LEO','RJ','FLIX'].includes(self.RJ.ag[g[0]][0]);
+const express=g=>['IC','LEO','RJ','FLIX','POLONUS'].includes(self.RJ.ag[g[0]][0]);
 // --- czas. Minuty liczymy od północy pierwszego dnia rozkładu, zawsze według czasu polskiego.
 const utcDay=s=>Date.UTC(+s.slice(0,4),+s.slice(4,6)-1,+s.slice(6)),plF=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Warsaw',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',hourCycle:'h23'});
 const nowMin=()=>{const p={};for(const x of plF.formatToParts(new Date()))p[x.type]=+x.value;return(Date.UTC(p.year,p.month-1,p.day)-T.utc)/6e4+p.hour*60+p.minute};
@@ -766,7 +766,7 @@ function addRuns(g0,slotOf){
   for(let g=g0;g<J.poc.length;g++){const p=J.poc[g],S=seq[p[3]],a=J.ag[p[0]][0],slot=slotOf(p),n0=trip.run.length,N=S.hops.length;
     for(let n=0;n<p[7].length;n++){const tm=p[7][n],arr=new Array(N+1),dep=new Array(N+1);arr[0]=dep[0]=0;let stop=0; // przyjazd i odjazd w minutach od startu
       for(let i=0;i<N;i++){arr[i+1]=dep[i]+tm[2*i];const w=tm[2*i+1]||0;stop|=w;dep[i+1]=arr[i+1]+w}
-      const r={g,S,arr,dep:stop?dep:arr,slot,fl:0,bus:a==='BUS',fx:a==='FLIX',first:!n,ex:express(p),prem:a==='IC'&&(p[1]==='EIP'||p[1]==='EIC'),dear:['LEO','RJ','FLIX'].includes(a)||a==='IC'&&['EIP','EIC','EC'].includes(p[1]),occ:!!p[8]&&!p[2]&&!!p[6]&&!express(p)&&S.km[S.km.length-1]>200};
+      const r={g,S,arr,dep:stop?dep:arr,slot,fl:0,bus:a==='BUS',fx:a==='FLIX',po:a==='POLONUS',first:!n,ex:express(p),prem:a==='IC'&&(p[1]==='EIP'||p[1]==='EIC'),dear:['LEO','RJ','FLIX','POLONUS'].includes(a)||a==='IC'&&['EIP','EIC','EC'].includes(p[1]),occ:!!p[8]&&!p[2]&&!!p[6]&&!express(p)&&S.km[S.km.length-1]>200};
       r.fl=(r.ex?1:0)|(r.occ?2:0)|(r.fx?4:0)|(r.dear?8:0);const id=T.runs.push(r)-1;
       const q=p[9][n];if(q.length)r.trips=new Array(q.length/3);for(let i=0;i<q.length;i+=3){r.trips[i/3]=trip.run.length;trip.run.push(r);trip.st.push(q[i]);trip.mask.push(q[i+1]);trip.nm.push(q[i+2])}
       for(let i=0;i<S.st.length;i++)at[S.st[i]].push(id*1024+i)}
@@ -790,14 +790,14 @@ function cityRJ(Q,kind,P){
 // FlixBus: przebieg tras i rozkład z osobnego pliku. fxL = linie do wyszukiwarki.
 const fxL=new Map();
 self.onFlix=()=>{
-  const J=self.RJ,Q=self.FRJ;if(!J||!Q||!FM||J.FLIX)return;J.FLIX=true;const hop=new Map(),ag=J.ag.length,g0=J.poc.length;J.ag.push(['FLIX','FlixBus',FXC]);
+  const J=self.RJ,Q=self.FRJ;if(!J||!Q||!FM||J.FLIX)return;J.FLIX=true;const hop=new Map(),ag=J.ag.length,g0=J.poc.length;J.ag.push(['FLIX','FlixBus',FXC],['POLONUS','PKS Polonus',PLC]);
   for(const k in Q.tracks){const[a,b]=k.split(',').map(Number);shape.fx.set(edgeKey(a,b),Q.tracks[k])} // kształt policzymy dopiero dla wybranej trasy
   for(const k in Q.km)DATA.far[k]=Q.km[k];
-  for(const[no,n,q,pt]of Q.runs){
+  for(const[z,l]of[Q.runs,Q.pol||[]].entries())for(const[no,n,q,pt]of l){
     const s=[];for(let i=1;i<q.length;i++){const key=q[i-1]*1e5+q[i];let h=hop.get(key);if(h==null){h=J.hops.length;J.hops.push([q[i-1],q[i]]);hop.set(key,h)}s.push(h)}
-    J.seq.push(s);J.poc.push([ag,no,0,J.seq.length-1,n,31,'',pt.map(p=>p[0]),0,pt.map(p=>{const o=[];for(let i=0;i<p[1].length;i+=2)o.push(p[1][i],p[1][i+1],0);return o})]);
+    J.seq.push(s);J.poc.push([ag+z,no,0,J.seq.length-1,n,31,'',pt.map(p=>p[0]),0,pt.map(p=>{const o=[];for(let i=0;i<p[1].length;i+=2)o.push(p[1][i],p[1][i+1],0);return o})]);
     let c=0;for(const p of pt)for(let i=1;i<p[1].length;i+=2)for(let m=p[1][i];m;m&=m-1)c++;
-    const x=q[0],y=q[q.length-1],key=Math.min(x,y)+'|'+Math.max(x,y);if(!fxL.has(no))fxL.set(no,new Map());const m=fxL.get(no),e=m.get(key)||{key:ag+'|'+no,c:0,q};e.c+=c;m.set(key,e);
+    const x=q[0],y=q[q.length-1],key=Math.min(x,y)+'|'+Math.max(x,y);if(!fxL.has(no))fxL.set(no,new Map());const m=fxL.get(no),e=m.get(key)||{key:z?[ag+1,no,0,key].join('|'):ag+'|'+no,c:0,q,po:z};e.c+=c;m.set(key,e);
   }
   if(T)addRuns(g0,()=>SLOTS.flix);self.onRJ();
 };
@@ -1183,7 +1183,7 @@ function relFare(kind,g){
 const abroad=g=>[g.ids[0],g.ids[g.ids.length-1]].some(v=>ST[v][3]&32);
 // rodzaj biletu, na który jedzie się tym pociągiem; kolejne odcinki tego samego rodzaju to jeden bilet
 function fareKind(g){
-  const c=T.ag[g.g[0]][0],n=g.g[1];if(c==='FLIX')return c;
+  const c=T.ag[g.g[0]][0],n=g.g[1];if(c==='FLIX'||c==='POLONUS')return c;
   if(c==='IC')return n==='EIP'||n==='EIC'?n:n==='EC'?'EC':'IC';
   if(honOn&&c==='KM'&&honored(g))return'ZTM';if(c==='PR'&&/^IR/.test(n))return'IR';if(c==='LKA'&&n==='ŁS')return'LS';if(c==='SKM'||c==='METRO')return'ZTM';if(c==='BUS'){const p=PK.find(p=>p.ct===T.ag[g.g[0]][3]);return p.city<0?'P:'+T.ag[g.g[0]][1]:p.name==='Warszawa'?'ZTM':'M:'+p.name}if(c==='TRAM'){const m=CT[T.ag[g.g[0]][3]][0];return m==='Warszawa'?'ZTM':'M:'+m}return c;
 }
@@ -1240,7 +1240,7 @@ function priceRaw(o){
   for(const g of run){const k=fareKind(g);let z=tk[tk.length-1];if(k==='ZTM'){const y=tk.findLast(t=>t.k===k),p=l=>(fare(k,l)||[0,1e9])[1];z=y&&g.arr-y.l[0].dep<=90&&p([...y.l,g])<=p(y.l)+p([g])?y:null}if(z&&z.k===k&&(!['EIC','EIP','EC'].includes(k)||g.stay)&&(k!=='ZTM'&&!k.startsWith('M:')||g.arr-z.l[0].dep<=(k==='ZTM'?90:cityMax(k))))z.l.push(g);else tk.push({k,l:[g]})}
   for(const t of tk){
     const x=t.l[0],y=t.l[t.l.length-1];t.a=x.ids[0];t.b=y.ids[y.ids.length-1];t.km=t.l.reduce((s,g)=>s+g.km,0);
-    if(t.k==='FLIX')t.why='cena zmienna';else if(t.l.some(abroad))t.why='trasa zagraniczna';else{t.p=['EIC','EIP','EC'].includes(t.k)&&t.l.length>1?fare(t.k,[{...x,ids:t.l.flatMap(g=>g.ids),stops:t.l.flatMap(g=>g.stops),km:t.km,arr:y.arr}]):fare(t.k,t.l);if(!t.p||t.p.some(v=>v==null)){t.p=null;t.why='brak cennika'}}
+    if(t.k==='FLIX')t.why='cena zmienna';else if(t.k==='POLONUS')t.why='cena u przewoźnika';else if(t.l.some(abroad))t.why='trasa zagraniczna';else{t.p=['EIC','EIP','EC'].includes(t.k)&&t.l.length>1?fare(t.k,[{...x,ids:t.l.flatMap(g=>g.ids),stops:t.l.flatMap(g=>g.stops),km:t.km,arr:y.arr}]):fare(t.k,t.l);if(!t.p||t.p.some(v=>v==null)){t.p=null;t.why='brak cennika'}}
   }
   const sum=tk.every(t=>t.p)?[0,1].map(i=>tk.reduce((s,t)=>s+t.p[i],0)):null;
   // Wspólny Bilet: jedna opłata za całą drogę plus różnice za pociągi droższe od regionalnych
@@ -1254,7 +1254,7 @@ function priceRaw(o){
   if(stud){for(const t of tk)if(t.p)t.p=cutP(t.p,t.k);if(sum)for(const i of[0,1])sum[i]=tk.reduce((s,t)=>s+t.p[i],0);if(wb)wb=cutP(wb,'WB')}
   const best=wb&&(!sum||wb[1]<sum[1]-.01)?wb:sum;
   // part: suma znanych biletów, gdy brakuje tylko ceny autobusów
-  const part=!best&&tk.some(t=>t.p)&&tk.every(t=>t.p||t.l.every(g=>g.r.fx||busG(g.g)))?[0,1].map(i=>tk.reduce((s,t)=>s+(t.p?t.p[i]:0),0)):null;
+  const part=!best&&tk.some(t=>t.p)&&tk.every(t=>t.p||t.l.every(g=>g.r.fx||g.r.po||busG(g.g)))?[0,1].map(i=>tk.reduce((s,t)=>s+(t.p?t.p[i]:0),0)):null;
   return{tk,sum,wb,p:best,part,joint:best!=null&&best===wb};
 }
 let stud=store('bilet')==='student';
@@ -1268,12 +1268,12 @@ function cheapest(){
   return{on:o=>low.includes(o)&&low.length<l.length,all:k.length===l.length,promo};
 }
 // przy „Przyjazd o” pierwsza propozycja to najpóźniejszy wyjazd; „Najszybsza” należy się najkrótszej podróży
-const pksOf=o=>o.legs.some(q=>q.parts.some(g=>g.r&&g.col===PKSC))?['PKS']:[],fxOf=o=>o.fx?['FlixBus']:[],
+const pksOf=o=>o.legs.some(q=>q.parts.some(g=>g.r&&g.col===PKSC))?['PKS']:[],poOf=o=>o.legs.some(q=>q.parts.some(g=>g.r&&g.col===PLC))?['Polonus']:[],fxOf=o=>[...(o.fx?['FlixBus']:[]),...poOf(o)],
   // „Bez IC” mówi coś tylko wtedy, gdy inna propozycja jedzie takim pociągiem
 withIC=o=>o.legs.some(q=>q.parts.some(g=>g.r&&g.r.ex&&!g.r.fx)),anyIC=()=>!route.opts||route.opts.some(withIC),
   noTag=k=>k==='regio'&&!anyIC()||!OPT[k]?[]:[OPT[k]],
   tagNames=o=>{if(!route.opts)return[...o.tags.flatMap(k=>OPT[k]||[]),...fxOf(o),...pksOf(o)];const q=route.opts.reduce((x,y)=>y.min<x.min?y:x);const e=route.opts.reduce((x,y)=>(route.by?y.dep>x.dep:y.arr<x.arr)?y:x);return[...(q===o?['Najszybsza']:o===e?[route.by?'Najpóźniejszy wyjazd':'Wcześniej']:[]),...o.tags.flatMap(k=>k==='fast'?[]:k==='alt'||k==='few'?[]:noTag(k)),...fxOf(o),...pksOf(o),...(!o.changes?['Bezpośrednio']:route.opts.every(x=>x.changes>=o.changes)&&route.opts.some(x=>x.changes>o.changes)?[OPT.few]:[])]};
-const tagCls={'Bezpośrednio':'dir','Oszczędna':'eco','Najmniej przesiadek':'few',FlixBus:'flx',PKS:'pks'};
+const tagCls={'Bezpośrednio':'dir','Oszczędna':'eco','Najmniej przesiadek':'few',FlixBus:'flx',Polonus:'plu',PKS:'pks'};
 const lineOf=g=>g.g[1]||T.ag[g.g[0]][0],optLines=o=>`<span class="lns">${o.legs.flatMap(q=>q.parts.filter(g=>g.r&&!g.stay).map(g=>pill(lineOf(g),g.col)+opoTag(opoTop(g)))).join('')}</span>`;
 const optName=o=>!tagNames(o).length?o.legs.flatMap(q=>q.parts.filter(g=>g.r).map(lineOf)).join(', '):tagNames(o).map((n,i)=>i&&n!=='PKS'&&!n.startsWith('Flix')?n[0].toLowerCase()+n.slice(1):n).join(' i ');
 const priceLine=o=>o.price&&o.price.p?(o.price.p[1]-o.price.p[0]<.01?'ok. ':'')+zlRange(o.price.p):o.price&&o.price.part?(o.price.part[1]-o.price.part[0]<.01?'ok. ':'')+zlRange(o.price.part)+' + bus':'cena nieznana';
@@ -1286,6 +1286,7 @@ function priceBox(o){
   h+=(stud?'<p>Bilet studencki, klasa 2: 51% zniżki w pociągach (do 26 lat) i 50% w komunikacji miejskiej, liczone od cenników. Bez innych ofert;':'<p>Bilet normalny, klasa 2, według cenników. Bez ulg i ofert specjalnych;')+' liczba kilometrów jest przybliżona, więc cena może się trochę różnić.</p>';
   if(q.hon)h+='<p>Od 13.12.2026 do 11.12.2027 bilety ZTM, także czasowe i jednorazowe, są ważne w pociągach Kolei Mazowieckich na tym odcinku. Bilet kartonikowy bez skasowania trzeba opisać na odwrocie datą i godziną.</p>';
   if(has(['IC','EC','EIC','EIP']))h+='<p>PKP Intercity: wyższa kwota to cena bazowa, czyli najwyższa. Niższa to najtańsze Promo, dopóki są takie bilety'+(stud?'; nie każda promocja musi łączyć się z ulgą':'')+'.</p>';
+  if(has(['POLONUS']))h+='<p>Cen biletów Polonusa nie znam. Sprawdź je na <a href="https://pkspolonus.pl" target="_blank" rel="noopener">pkspolonus.pl</a>.</p>';
   if(has(['FLIX']))h+='<p>FlixBus nie ma stałego cennika: cena zależy od dnia i liczby wolnych miejsc. Sprawdź ją na <a href="https://www.flixbus.pl" target="_blank" rel="noopener">flixbus.pl</a>.</p>';
   if(has(['EC']))h+='<p>EC: widełki obejmują cennik IC i EIC, bo cena zależy od pociągu.</p>';
   if(has(['LKA','LS','KW']))h+='<p>Ten przewoźnik ma dwie taryfy, stąd widełki.</p>';
@@ -1304,7 +1305,7 @@ const icName=g=>g&&g.r&&!g.g[2]&&T.ag[g.g[0]][0]==='IC'?(g.no||'').replace(/^\S+
 const trainName=g=>g[2]?'autobus':g[0]!=null&&T.ag[g[0]][1];
 const trainHead=(g,no,sub)=>{const m=/^(\S+)\s*(.*)$/.exec(no||''),nr=m?m[1]:'',name=m&&m[2],who=trainName(g),low=[name?who:'',sub].filter(Boolean).join(', ');
   return`<div class="tn">${pill(g[1]||T.ag[g[0]][0],colAg(g))}<div><b>${esc(name||who)}</b>${nr?` <span>${esc(nr)}</span>`:''}${low?`<small>${esc(low)}</small>`:''}</div></div>`};
-const placesText=(g,n)=>tramG(g.g)||g.r.fx?n+' '+(n===1?'przystanek':n%10>1&&n%10<5&&(n%100<10||n%100>20)?'przystanki':'przystanków'):stopsText(n);
+const placesText=(g,n)=>tramG(g.g)||g.r.fx||g.r.po?n+' '+(n===1?'przystanek':n%10>1&&n%10<5&&(n%100<10||n%100>20)?'przystanki':'przystanków'):stopsText(n);
 const pointRow=(t,v,cls,name)=>`<button class="pt ${cls}" data-st="${v}"><time>${hm(t)}</time><b>${esc(name||ST[v][0])}</b></button>`;
 const WALK='<svg role="img" aria-label="pieszo" viewBox="0 0 24 24"><circle cx="13.4" cy="3.7" r="2.2"/><path d="M12.6 8.2 10.6 14l3.6 3 1.2 5M10.6 14l-1.2 3.6L6 21.6M12.6 8.2 8.6 9.8l-1.4 3.6M12.6 8.2l2.4 3.4 3.4 1"/></svg>';
 // dojście pieszo wygląda jak odcinek trasy, tylko z kropkami; końce pokazujemy, gdy nie ma ich już sąsiedni kurs
@@ -1330,7 +1331,7 @@ function connCard(){
     h+='<ol class="way">';
     l.parts.forEach((g,n)=>{
       const A=ST[g.ids[0]][0],B=ST[g.ids[g.ids.length-1]][0];
-      if(prev!=null&&g.r&&!(n===1&&l===R.legs[0]&&l.parts[0].walk)){const w=g.dep-prev;h+=g.stay?`<li class="walk"><b>Zostajesz w tym samym ${busG(g.g)||g.r.fx?'autobusie':tramG(g.g)?'tramwaju':'pociągu'}</b></li>`:w>=90?`<li class="walk"><b>Czekanie ${minText(w)}</b><p class="warn">${night(prev,g.dep)?'Pierwszy kurs rano':'Następny kurs'} o ${hmDay(g.dep)}</p></li>`:`<li class="walk"><b>Przesiadka, ${minText(w)}</b>${n&&ST[l.parts[n-1].ids[l.parts[n-1].ids.length-1]][0]===A?'':`<p>${esc(A)}</p>`}${twoParts(l.parts[n-1],g)?'<p>To dwie części tego samego połączenia, stąd ta sama nazwa. Część wagonów może jechać dalej bez przesiadki, sprawdź przy zakupie biletu.</p>':''}</li>`}
+      if(prev!=null&&g.r&&!(n===1&&l===R.legs[0]&&l.parts[0].walk)){const w=g.dep-prev;h+=g.stay?`<li class="walk"><b>Zostajesz w tym samym ${busG(g.g)||g.r.fx||g.r.po?'autobusie':tramG(g.g)?'tramwaju':'pociągu'}</b></li>`:w>=90?`<li class="walk"><b>Czekanie ${minText(w)}</b><p class="warn">${night(prev,g.dep)?'Pierwszy kurs rano':'Następny kurs'} o ${hmDay(g.dep)}</p></li>`:`<li class="walk"><b>Przesiadka, ${minText(w)}</b>${n&&ST[l.parts[n-1].ids[l.parts[n-1].ids.length-1]][0]===A?'':`<p>${esc(A)}</p>`}${twoParts(l.parts[n-1],g)?'<p>To dwie części tego samego połączenia, stąd ta sama nazwa. Część wagonów może jechać dalej bez przesiadki, sprawdź przy zakupie biletu.</p>':''}</li>`}
       if(g.r&&!g.stay){const x=opoDep(g);if(due>g.dep+(x==='x'?0:x))h+=`<li class="walk"><p class="warn">Przez opóźnienie możesz nie zdążyć na ten kurs.</p></li>`}
       due=g.walk?(due?due+g.min:0):(x=>x!=='x'&&x>=OPO.min?g.arr+x:0)(opoArr(g));prev=g.arr;
       if(g.walk){h+=walkRow(g,!n,n===l.parts.length-1);return}
@@ -1349,7 +1350,7 @@ const stopRows=(l,rel)=>l.map(([v,m])=>`<button data-st="${v}" class="stop"><spa
 const night=(a,b)=>(b%1440+1440)%1440<660&&(Math.floor((b-180)/1440)>Math.floor((a-180)/1440)||(a%1440+1440)%1440<240);
 // linia z numerem to jedna pozycja, razem z kierunkiem powrotnym i skróconymi kursami; pociągi bez numeru linii (IC, REG) rozróżniamy po stacjach krańcowych
 const lineNo=p=>p[1]&&(tramG(p)||/\d|^RL$/.test(p[1]));
-const relKey=r=>{const p=T.poc[r.g],x=r.S.st[0],y=r.S.st[r.S.st.length-1];return(lineNo(p)?[p[0],p[1]]:[p[0],p[1],p[2],Math.min(x,y),Math.max(x,y)]).join('|')};
+const relKey=r=>{const p=T.poc[r.g],x=r.S.st[0],y=r.S.st[r.S.st.length-1];return(lineNo(p)&&!r.po?[p[0],p[1]]:[p[0],p[1],p[2],Math.min(x,y),Math.max(x,y)]).join('|')};
 // najbliższe odjazdy ze stacji: [godzina, przejazd, numer postoju, numer pociągu]
 function departures(v,from,count,days,ok){
   const o=[];
@@ -1603,10 +1604,10 @@ function stSuggest(text,lines){
   const v=fold(text.trim());if(!v)return'';
   const tw=/^(tramwaj|autobus)\s+/.test(v),bw=/^autobus\s/.test(v),num=v.replace(/^(linia|tramwaj|autobus)\s+/,'').split(/\s+/),inC=n=>{const c=fold(n);return num.slice(1).every(t=>c.includes(t))},all=lines?LN.slice(0,LN0).map((l,i)=>[l,i]).filter(([l])=>l[0]&&fold(l[0])===num[0]&&(num.length<2||l[4]==='t'&&inC(CT[l[5]][0]))):[],ls=[...(tw?[]:all.filter(([l])=>l[4]!=='t').slice(0,2)),...(bw?[]:all.filter(([l])=>l[4]==='t'))];
   const bl=[];if(lines&&SPIS&&(!tw||bw))for(const p of PK)if(p.sl&&(num.length<2||inC(p.name)))p.sl.forEach(([no,t],i)=>{if(no&&bl.length<16&&fold(no)===num[0])bl.push([p,no,t,i])});
-  const fv=v.replace(/^(linia\s+)?(flixbus|flix)\s+/,''),fl=lines&&fxL.size?[...fxL].filter(([no])=>fold(no)===fv).flatMap(([no,m])=>[...m.values()].sort((x,y)=>y.c-x.c).slice(0,1).map(e=>[no,e])):[];
+  const fv=v.replace(/^(linia\s+)?(flixbus|flix)\s+/,'').replace(/^pks polonus$/,'polonus'),fl=lines&&fxL.size?[...fxL].filter(([no])=>fold(no)===fv).flatMap(([no,m])=>[...m.values()].sort((x,y)=>y.c-x.c).slice(0,no==='Polonus'?20:1).map(e=>[no,e])):[];
   const words=v.split(/\s+/),A=[],B=[],hit=[],idx=getIdx(),nar=lastQ.of===SPIS&&lastQ.v&&v.startsWith(lastQ.v);for(const l of nar?[lastQ.hit]:[idx,SPIS||[]])for(const s of l)if(s[0].startsWith(v)){A.push(s);hit.push(s)}else if(words.every(t=>s[0].includes(t))){B.push(s);hit.push(s)}lastQ={v,hit,of:SPIS};
   const side=s=>s[1]>=0&&!(ST[s[1]][3]&(1|1024))?2:/ [(](pętla|końcowy)[)]$/.test(s[4]||ST[s[1]][0])&&!v.includes('(')?1:0,f=[...A.sort((x,y)=>side(x)-side(y)),...B].slice(0,60).filter(([,i],n,l)=>i<0||!isTram(i)||!l.slice(0,n).some(([,j])=>j>=0&&isTram(j)&&ST[j][0]===ST[i][0]&&ST[j][4]===ST[i][4]&&Math.hypot(ST[j][1]-ST[i][1],ST[j][2]-ST[i][2])<.6)).slice(0,8);
-  return fl.map(([no,e])=>`<li><button data-rel="${esc(e.key)}" data-of="${e.q.find(v=>!(ST[v][3]&32))}">${pill(no,FXC)}<span>${esc(ST[e.q[0]][0])} – ${esc(ST[e.q[e.q.length-1]][0])}</span><small>${FXB}</small></button></li>`).join('')+ls.map(([l,i])=>`<li><button data-line="${i}">${badge(i)}<span>${esc(l[1])}</span>${l[4]==='t'?`<small>${l[6]?'autobus, ':''}${esc(CT[l[5]][0])}</small>`:''}</button></li>`).join('')+bl.map(([p,no,t,i])=>`<li><button data-busline="${p.k}:${i}">${pill(no,p.col)}<span>${esc(t)}</span><small>autobus, ${esc(p.name)}</small></button></li>`).join('')+f.map(([,i,p,n,name])=>i<0?`<li><button data-bus="${p.k}:${n}"><span>${esc(name)}</span><small>autobus, ${esc(p.name)}</small></button></li>`:`<li><button data-st="${i}"><span>${esc(ST[i][0])}</span>${isTram(i)?`<small>${stopWord(i)}, ${esc(CT[ST[i][4]][0])}</small>`:ST[i][3]&1024?HUB.has(i)&&FM.hub[i-FN].length>1?'<small>FlixBus i inne autobusy</small>':`<small>${FXB}</small>`:ST[i][3]&1?'':'<small>bez pociągów</small>'}</button></li>`).join('')||`<li><p>Nie ma takiej stacji ani przystanku${lines?' ani linii':''} na mapie.</p></li>`;
+  return fl.map(([no,e])=>`<li><button data-rel="${esc(e.key)}" data-of="${e.q.find(v=>!(ST[v][3]&32))}">${pill(no,e.po?PLC:FXC)}<span>${esc(ST[e.q[0]][0])} – ${esc(ST[e.q[e.q.length-1]][0])}</span>${e.po?'':`<small>${FXB}</small>`}</button></li>`).join('')+ls.map(([l,i])=>`<li><button data-line="${i}">${badge(i)}<span>${esc(l[1])}</span>${l[4]==='t'?`<small>${l[6]?'autobus, ':''}${esc(CT[l[5]][0])}</small>`:''}</button></li>`).join('')+bl.map(([p,no,t,i])=>`<li><button data-busline="${p.k}:${i}">${pill(no,p.col)}<span>${esc(t)}</span><small>autobus, ${esc(p.name)}</small></button></li>`).join('')+f.map(([,i,p,n,name])=>i<0?`<li><button data-bus="${p.k}:${n}"><span>${esc(name)}</span><small>autobus, ${esc(p.name)}</small></button></li>`:`<li><button data-st="${i}"><span>${esc(ST[i][0])}</span>${isTram(i)?`<small>${stopWord(i)}, ${esc(CT[ST[i][4]][0])}</small>`:ST[i][3]&1024?HUB.has(i)?`<small>${POL.has(i)?'Polonus':'FlixBus'} i inne autobusy</small>`:`<small>${fxB(i)}</small>`:ST[i][3]&1?'':'<small>bez pociągów</small>'}</button></li>`).join('')||`<li><p>Nie ma takiej stacji ani przystanku${lines?' ani linii':''} na mapie.</p></li>`;
 }
 // panel u góry: szukanie albo lista stacji trasy
 let sideKey='';
@@ -1657,7 +1658,7 @@ function hopLine(h){
   hopLines.set(h,o={p,L,off});return o;
 }
 function liveList(t){
-  if(LIVE.T!==T){LIVE.T=T;LIVE.b=null;LIVE.rail=[];const Q=T.trip;for(let i=0;i<Q.run.length;i++){const g=T.poc[Q.run[i].g];if(!g[2]&&!['TRAM','BUS','FLIX'].includes(T.ag[g[0]][0]))LIVE.rail.push(i)}}
+  if(LIVE.T!==T){LIVE.T=T;LIVE.b=null;LIVE.rail=[];const Q=T.trip;for(let i=0;i<Q.run.length;i++){const g=T.poc[Q.run[i].g];if(!g[2]&&!['TRAM','BUS','FLIX','POLONUS'].includes(T.ag[g[0]][0]))LIVE.rail.push(i)}}
   const ver=liveVer(),b=Math.floor(t/2)+'|'+ver;if(LIVE.b===b)return LIVE.list;LIVE.b=b;LIVE.list=[];const Q=T.trip,t0=2*Math.floor(t/2),t1=t0+2;
   for(let d=dayOf(t)-2;d<=dayOf(t);d++){const rd=realDay(d);for(const i of LIVE.rail){if(!(Q.mask[i]>>>rd&1))continue;const r=Q.run[i],s=1440*d+Q.st[i];if(s>t1||s+r.arr[r.arr.length-1]+(ver?1e3:0)<t0)continue;const q={i,d,s,r,h:0};if(s+liveTimes(q).arr[r.arr.length-1]>=t0)LIVE.list.push(q)}}
   return LIVE.list;
@@ -1791,7 +1792,7 @@ $('mbox').addEventListener('keydown',e=>{if(e.key==='Escape'){if(e.target.id==='
 // --- tryb: moje przejazdy. Przejazd = {id,a,b,p,c}; p to punkty toru w setkach metrów (x,y;x,y|...), żeby przetrwał zmianę numerów stacji.
 const MINE={list:[],from:null,ver:0,db:null,col:null,gone:null,ask:false,state:'',dead:new Set(),cache:new Map(),alt:new Map(),total:0,set:new Map(),woj:-1};
 {const d=store('mapa-przejazdy');if(d)try{MINE.list=JSON.parse(d).filter(q=>q&&q.id&&typeof q.p==='string')}catch{MINE.list=[]}}
-const railPart=g=>!g.walk&&g.g&&!tramG(g.g)&&!g.g[2]&&!['TRAM','BUS','FLIX','METRO'].includes(T.ag[g.g[0]][0]);
+const railPart=g=>!g.walk&&g.g&&!tramG(g.g)&&!g.g[2]&&!['TRAM','BUS','FLIX','POLONUS','METRO'].includes(T.ag[g.g[0]][0]);
 const railNode=i=>!(ST[i][3]&1248),packPath=v=>v.map(i=>Math.round(ST[i][1]*100)+','+Math.round(ST[i][2]*100)).join(';');
 let nodes=null;
 function nodesAt(x,y){
@@ -1981,7 +1982,7 @@ const demo={a:'<path d="M2 9H50" stroke="var(--demo)" stroke-width="6"/>',b:'<pa
 $('rows').innerHTML=Object.keys(STATUS).map(s=>`<label for="s-${s}"><input type="checkbox" id="s-${s}" checked><svg width="52" height="18" aria-hidden="true">${demo[s]}</svg><span>${STATUS[s]}</span><small>${Math.round(km[s]/(km[s]>1000?100:10))*(km[s]>1000?100:10)} km</small></label>`).join('');
 if(TM)$('rows').insertAdjacentHTML('beforeend',`<label for="s-t"><input type="checkbox" id="s-t" checked><svg width="52" height="18" aria-hidden="true"><path d="M2 9H50" stroke="var(--demo)" stroke-width="2.4"/><circle cx="26" cy="9" r="3" fill="var(--card)" stroke="var(--ink)" stroke-width="1.4"/></svg><span>Tramwaje</span><small>po zbliżeniu</small></label>`);
 if(PK.length){$('rows').insertAdjacentHTML('beforeend',`<label for="s-o"><input type="checkbox" id="s-o" checked><svg width="52" height="18" aria-hidden="true"><path d="M2 9H50" stroke="var(--demo)" stroke-width="1.7" opacity=".5"/><circle cx="26" cy="9" r="2.3" fill="var(--card)" stroke="var(--ink)" stroke-width="1.2"/></svg><span>Autobusy</span><small>po zbliżeniu</small></label>`);$('s-o').onchange=e=>{show.o=e.target.checked;ask()}}
-if(FM){$('rows').insertAdjacentHTML('beforeend',`<label for="s-f"><input type="checkbox" id="s-f" checked><svg width="52" height="18" aria-hidden="true"><rect x="17.5" y=".6" width="17" height="17" rx="4" fill="${FXC}" stroke="var(--ink)" stroke-width="1.2"/><path transform="translate(26 9.1) scale(1.22)" fill="#10220a" fill-rule="evenodd" d="${COACHD}"/></svg><span>FlixBus</span><small>pusty: sezonowy</small></label><p class="dwl"><svg width="52" height="18" aria-hidden="true"><rect x="17.5" y=".6" width="17" height="17" rx="4" fill="${DWC}" stroke="var(--ink)" stroke-width="1.2"/><path transform="translate(26 9.1) scale(1.22)" fill="#1d2433" fill-rule="evenodd" d="${BUSD}"/></svg><span>Wspólny dworzec lub główny przystanek</span></p>`);$('s-f').onchange=e=>{show.f=e.target.checked;ask()}}
+if(FM){$('rows').insertAdjacentHTML('beforeend',`<label for="s-f"><input type="checkbox" id="s-f" checked><svg width="52" height="18" aria-hidden="true"><rect x="17.5" y=".6" width="17" height="17" rx="4" fill="${FXC}" stroke="var(--ink)" stroke-width="1.2"/><path transform="translate(26 9.1) scale(1.22)" fill="#10220a" fill-rule="evenodd" d="${COACHD}"/></svg><span>FlixBus</span><small>pusty: sezonowy</small></label>${POL.size?`<label for="s-p"><input type="checkbox" id="s-p" checked><svg width="52" height="18" aria-hidden="true"><rect x="17.5" y=".6" width="17" height="17" rx="4" fill="${PLC}" stroke="var(--ink)" stroke-width="1.2"/><path transform="translate(26 9.1) scale(1.22)" fill="#fff" fill-rule="evenodd" d="${COACHD}"/></svg><span>Polonus</span></label>`:''}<p class="dwl"><svg width="52" height="18" aria-hidden="true"><rect x="17.5" y=".6" width="17" height="17" rx="4" fill="${DWC}" stroke="var(--ink)" stroke-width="1.2"/><path transform="translate(26 9.1) scale(1.22)" fill="#1d2433" fill-rule="evenodd" d="${BUSD}"/></svg><span>Wspólny dworzec lub główny przystanek</span></p>`);$('s-f').onchange=e=>{show.f=e.target.checked;ask()};if(POL.size)$('s-p').onchange=e=>{show.p=e.target.checked;ask()}}
 if(TM)$('s-t').onchange=e=>{show.t=e.target.checked;ask()};
 $('rows').insertAdjacentHTML('afterend',`<details class="sub"><summary>Szczegóły mapy</summary><label for="s-w"><input type="checkbox" id="s-w" checked><svg width="52" height="18" aria-hidden="true"><path d="M2 12C12 2 20 16 30 8S44 6 50 9" fill="none" stroke="#9cc4e0" stroke-width="5" stroke-linecap="round"/></svg><span>Rzeki, jeziora i morze</span></label><label for="s-z"><input type="checkbox" id="s-z" checked><svg width="52" height="18" aria-hidden="true"><rect x="6" y="2" width="40" height="14" rx="4" fill="#a9cf98"/></svg><span>Lasy i parki</span></label><label for="s-g"><input type="checkbox" id="s-g" checked><svg width="52" height="18" aria-hidden="true"><path d="M3 9H50" stroke="#a287b8" stroke-width="2.5" stroke-dasharray="9 5"/></svg><span>Granice województw</span></label><label for="s-lt"><input type="checkbox" id="s-lt" checked><svg width="52" height="22" viewBox="0 -2 52 22" aria-hidden="true"><circle cx="26" cy="9" r="10" fill="#3f5f8f"/><path transform="translate(26 9) rotate(45) scale(.9)" fill="#fff" d="M0-7.2C.8-7.2 1.2-6 1.2-4.8V-2L7 1.9V3.5L1.2 1.7V4.7L3 6.1V7.2L0 6.4-3 7.2V6.1L-1.2 4.7V1.7L-7 3.5V1.9L-1.2-2V-4.8C-1.2-6-.8-7.2 0-7.2Z"/></svg><span>Lotniska</span></label><label for="s-wn"><input type="checkbox" id="s-wn" checked><svg width="52" height="18" aria-hidden="true"><text x="26" y="14" text-anchor="middle" font-size="14" font-style="italic" fill="currentColor">Wisła</text></svg><span>Nazwy wód, lasów i parków</span></label></details>`);const NAT=['w','z','wn','g','lt'],NAT1=['w','z','g','lt'];$('s-g').onchange=e=>{show.g=e.target.checked;natura()};$('s-lt').onchange=e=>{show.lt=e.target.checked;natura()};const natura=()=>{$('s-wn').disabled=!show.w&&!show.z;blNew=true;nwP=null;$('plain').textContent=NAT1.some(n=>show[n])?'Prosta mapa':'Pełna mapa';store('mapa-krajobraz',NAT.map(n=>show[n]?1:0).join(''));krajobraz();ask()};$('s-wn').onchange=e=>{show.wn=e.target.checked;natura()};$('s-z').onchange=e=>{show.z=e.target.checked;natura()};$('s-w').onchange=e=>{show.w=e.target.checked;natura()};
 const got=new Set(),grab=async l=>{for(const u of l){if(got.has(u))continue;got.add(u);try{await script(u)}catch{got.delete(u)}await new Promise(r=>idle(r))}},krajobraz=()=>idle(async()=>{if(show.g||show.lt){await grab(['szczegoly.js']);self.onSzczegoly()}if(show.g&&!GR){await grab(['woj.js']);if(self.WOJ&&!GR)granice()}if(show.w)await grab(show.wn?['woda/kraj.js','woda/nazwy.js']:['woda/kraj.js']);if(show.z)await grab(show.wn?['las/kraj.js','las/nazwy.js']:['las/kraj.js'])});
@@ -2006,7 +2007,7 @@ addEventListener('resize',resize);readTheme();resize();
 const hot=self.claude&&self.claude.hot;
 if(hot&&hot.snapshot)hot.snapshot(()=>({v:1,names:route.stops.map(v=>{if(v==null)return null;const p=v>=PN&&PK.find(p=>p.geo&&p.ids.includes(v));return p?[p.k,p.ids.indexOf(v),ST[v][0]]:full(v)}),on:!!sel&&sel.type==='route',cam:[k/kFit,(W/2-tx)/k,(H/2-ty)/k],show:{...show},q:$('q').value}));
 const restore=d=>{
-  if(!d||d.v!==1)return;for(const s in STATUS)if(d.show&&d.show[s]===false){show[s]=false;$('s-'+s).checked=false}if(d.show&&d.show.w===false){show.w=false;$('s-w').checked=false}if(d.show&&d.show.z===false){show.z=false;$('s-z').checked=false}for(const n of['wn','g','lt'])if(d.show&&d.show[n]===false)show[n]=false;natSync();if(PK.length&&d.show&&d.show.o===false){show.o=false;$('s-o').checked=false}if(FM&&d.show&&d.show.f===false){show.f=false;$('s-f').checked=false}if(TM&&d.show&&d.show.t===false){show.t=false;$('s-t').checked=false}
+  if(!d||d.v!==1)return;for(const s in STATUS)if(d.show&&d.show[s]===false){show[s]=false;$('s-'+s).checked=false}if(d.show&&d.show.w===false){show.w=false;$('s-w').checked=false}if(d.show&&d.show.z===false){show.z=false;$('s-z').checked=false}for(const n of['wn','g','lt'])if(d.show&&d.show[n]===false)show[n]=false;natSync();if(PK.length&&d.show&&d.show.o===false){show.o=false;$('s-o').checked=false}if(FM&&d.show&&d.show.f===false){show.f=false;$('s-f').checked=false}if(POL.size&&d.show&&d.show.p===false){show.p=false;$('s-p').checked=false}if(TM&&d.show&&d.show.t===false){show.t=false;$('s-t').checked=false}
   if(d.q)$('q').value=d.q;if(d.on){const names=d.names||[],need=[...new Set(names.filter(Array.isArray).map(n=>PKK.get(n[0])).filter(Boolean))];packLoad(need,false).then(()=>{if(sel)return;route.stops=names.map(n=>{if(n==null)return null;if(Array.isArray(n)){const p=PKK.get(n[0]),i=p&&p.geo?p.ids[n[1]]:-1;return i>=0&&ST[i]&&ST[i][0]===n[2]?i:null}const i=ST.findIndex((s,j)=>full(j)===n);return i<0?null:i});showRoute(false)})}
   if(d.cam){k=Math.max(kMin,Math.min(kMax,d.cam[0]*kFit));tx=W/2-d.cam[1]*k;ty=H/2-d.cam[2]*k}ask();
 };

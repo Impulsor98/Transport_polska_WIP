@@ -1,6 +1,6 @@
 # Transport Polska
 
-Interaktywna mapa pasażerskich linii kolejowych, metra, tramwajów, autobusów i FlixBusa w Polsce, z prawdziwym przebiegiem tras.
+Interaktywna mapa pasażerskich linii kolejowych, metra, tramwajów, autobusów, FlixBusa i PKS Polonus w Polsce, z prawdziwym przebiegiem tras.
 
 ## Co potrafi
 
@@ -46,7 +46,7 @@ Komunikacja miejska: `narzedzia/opoznienia/miasta.js` łączy dane na żywo prze
 | `index.html`, `app.js` | strona i cały kod mapy |
 | `data.js`, `trains.js`, `prices.js` | sieć kolejowa, rozkład, cenniki |
 | `trams.js`, `tramrj.js` | tramwaje i metro |
-| `flix.js`, `flixrj.js` | FlixBus |
+| `flix.js`, `flixrj.js` | FlixBus i PKS Polonus (`pol`; dokłada go `narzedzia/pol/polonus.py`) |
 | `packs.js`, `bus/` | autobusy, doczytywane po zbliżeniu |
 | `woda/`, `las/`, `szczegoly.js`, `woj.js` | wody, lasy i parki, lotniska, województwa |
 | `narzedzia/` | skrypty robocze, które przygotowały dane |
