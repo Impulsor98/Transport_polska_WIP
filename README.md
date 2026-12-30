@@ -52,6 +52,8 @@ Komunikacja miejska: `narzedzia/opoznienia/miasta.js` łączy dane na żywo prze
 | `narzedzia/` | skrypty robocze, które przygotowały dane |
 | `testy/` | testy w przeglądarce (Playwright) |
 
+Po każdej zmianie plików `.js` trzeba uruchomić `python3 narzedzia/wersje.py index.html_bez_wersji`: dopisuje numery wersji, dzięki którym przeglądarka nie miesza starych plików z nowymi.
+
 Skrypty w `narzedzia/` i `testy/` zawierają ścieżki z komputera, na którym powstały, i nie zawierają pobranych danych źródłowych. Przed użyciem trzeba je dostosować.
 
 ## Dane

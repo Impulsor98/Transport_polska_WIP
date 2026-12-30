@@ -814,7 +814,7 @@ function busUse(p,a,b){ // do kiedy (w minutach od wyjazdu) brać pod uwagę aut
 }
 const packsAt=v=>PK.filter(p=>!p.bad&&!(p.geo&&p.rj)&&packNear(p,v)),packsFor=st=>PK.filter(p=>!p.bad&&!(p.geo&&p.rj)&&st.some((b,i)=>i&&st[i-1]!==b&&busUse(p,st[i-1],b)>0));
 // --- doczytywanie paczek
-const loads=new Map(),script=src=>{let q=loads.get(src);if(!q){q=new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.async=true;e.onload=()=>{e.remove();ok()};e.onerror=()=>{e.remove();loads.delete(src);no(new Error(src))};document.head.append(e)});loads.set(src,q)}return q};
+const loads=new Map(),script=src=>{let q=loads.get(src);if(!q){q=new Promise((ok,no)=>{const e=document.createElement('script');const v=self.V&&(V[src]||src.startsWith('bus/')&&V.bus);e.src=v?src+'?v='+v:src;e.async=true;e.onload=()=>{e.remove();ok()};e.onerror=()=>{e.remove();loads.delete(src);no(new Error(src))};document.head.append(e)});loads.set(src,q)}return q};
 const packGeo={},packRJ={};self.onPack=(n,g)=>{packGeo[n]=g};self.onPackRJ=(n,g)=>{packRJ[n]=g};
 const SAME=new Map(),DRAWN=new Map(); // DRAWN: ulica wspólna dla kilku paczek rysuje się raz, w sieci miejskiej
 const turn=(q,u,v)=>{let x=Math.round(ST[u][1]*500),y=Math.round(ST[u][2]*500);const P=[],o=[];for(let i=0;i<q.length;i+=2)P.push([x+=q[i],y+=q[i+1]]);x=Math.round(ST[v][1]*500);y=Math.round(ST[v][2]*500);for(const[a,b]of P.reverse()){o.push(a-x,b-y);x=a;y=b}return o}; // przebieg zapisany w drugą stronę
