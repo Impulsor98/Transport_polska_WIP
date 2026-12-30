@@ -424,6 +424,7 @@ function freshSprites(){
 }
 const busy=()=>rolling||flying||gliding||ptr.size>0;
 function draw(){
+  if(!isFinite(k+tx+ty)){halt();fit()} // zepsute położenie mapy nigdy nie może zostać na ekranie
   c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);c.globalAlpha=1;
   const w=lineW(),focus=sel&&sel.type==='line'?sel.id:-1,R=sel&&sel.hl||null;
   if(busy())mvT=performance.now();drawGlow();drawBack(drawNet(!!R||reaching()||inMode(),focus));c.globalAlpha=1;
@@ -1535,7 +1536,8 @@ function closeRoute(){route.home=route.view=null;homeBtn();route.at=null;route.b
 let anim=0,flying=false,gliding=false;
 const halt=()=>{cancelAnimationFrame(anim);flying=gliding=false};
 function fly(nk,cx,cy){
-  halt();nk=Math.max(kMin,Math.min(kMax,nk));
+  halt();nk=Math.max(kMin,Math.min(kMax,nk));if(!isFinite(nk+cx+cy))return;if(!isFinite(k+tx+ty))fit();
+  if(Math.abs(nk/k-1)<1e-4)nk=k; // prawie to samo przybliżenie: samo przesunięcie, bo wzór na lot dzieliłby przez zero
   const k0=k,x0=(W/2-tx)/k,y0=(H/2-ty)/k,out=nk<k0,D=still?1:out?Math.min(1100,520+150*Math.log(k0/nk)):nk>k0*1.01?Math.min(1900,420+400*Math.log(nk/k0)):500;let t0=null;
   const step=t=>{if(t0==null)t0=t-(still?1:16);const u=Math.max(0,Math.min(1,(t-t0)/D)),e=(1-Math.cos(Math.PI*u))/2;k=k0*(nk/k0)**e;const m=nk===k0?e:(1/k0-1/k)/(1/k0-1/nk);tx=W/2-(x0+(cx-x0)*m)*k;ty=H/2-(y0+(cy-y0)*m)*k;flying=u<1;ask();if(u<1)anim=requestAnimationFrame(step)};flying=true;
   anim=requestAnimationFrame(step);
