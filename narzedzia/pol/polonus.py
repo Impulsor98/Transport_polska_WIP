@@ -161,6 +161,22 @@ for i in pol:
     if str(i) in lv:continue
     big=st[i][0] in MI and not any(math.dist(s[1:3],st[i][1:3])<3 for s in kolej);lv[str(i)]=[3.2 if big else 9,st[i][0].split(',')[0] if big else st[i][0]]
 F['pol']=pol;Rj['pol']=out
+# ślepe odnogi: między dwoma przystankami autobus nie wjeżdża w ulicę, żeby wrócić tą samą drogą
+import sys;sys.path.insert(0,'../../rev');from szpic import bez
+bz=0
+for kk,q in Rj['tracks'].items():
+    a,b=map(int,kk.split(','))
+    if a<FN or b<FN:continue
+    a-=FN;b-=FN
+    x,y=round(st[a][1]*100),round(st[a][2]*100);P=[(st[a][1],st[a][2])]
+    for i in range(0,len(q),2):x+=q[i];y+=q[i+1];P.append((x/100,y/100))
+    P.append((st[b][1],st[b][2]));Z,n=bez(P,.02,.045)
+    if not n:continue
+    bz+=n;x,y=round(st[a][1]*100),round(st[a][2]*100);o=[]
+    for p in Z[1:-1]:
+        dx,dy=round(p[0]*100-x,1),round(p[1]*100-y,1);x+=dx;y+=dy;o+=[int(dx) if dx==int(dx) else dx,int(dy) if dy==int(dy) else dy]
+    Rj['tracks'][kk]=o
+print('ślepe odnogi',bz)
 J=lambda o:json.dumps(o,ensure_ascii=False,separators=(',',':'))
 hd=lambda f:open(f).read().split('\n')[0]
 open(A+'flix.js','w').write(hd('flix_przed.js')+'\n// oraz PKS Polonus (pol): rozkłady ze strony pkspolonus.pl, 30.12.2026; położenie przystanków: OpenStreetMap (ODbL)\nself.FLIX='+J(F)+';\n')

@@ -14,6 +14,10 @@ Stan: grudzień 2026. Punkty i zamknięcia: PKP PLK. Rozkład: PKP PLK, Koleje M
 
 PKS Polonus: rozkłady 11 relacji z Warszawy odczytane z plików PDF na stronie [pkspolonus.pl](https://pkspolonus.pl) 30.12.2026, bez cen. Przebieg wyznaczony po drogach z OpenStreetMap i Overture Maps, nie pochodzi od przewoźnika. Położenie 34 przystanków jest przybliżone (środek miejscowości), co mapa zaznacza na karcie. W kursie Giżycko – Warszawa pominięty jest postój w Rucianem-Nidzie, bo przewoźnik podaje tam godzinę 15:53, niemożliwą między Uktą (15:25) a Piszem (15:55). W Tomaszowie Mazowieckim pary przystanków po dwóch stronach ulicy są jednym punktem.
 
+## Poprawki w danych przewoźników
+
+Kilkanaście przystanków miało w danych złe położenie (np. Stargard, Rybnik, Świecie, Ostrów Wielkopolski, Środa): przenieśliśmy je na punkt o tej samej nazwie z innych linii albo między sąsiednie przystanki. Kursy z niemożliwym skokiem są ucięte. Odcinki, które rysowały się okrężnie, prowadzą teraz po drogach z Overture Maps (OpenStreetMap). Pociągi, które omijają stację węzłową łącznicą, nie są już prowadzone do niej i z powrotem; tam, gdzie brakuje dokładnego śladu łącznicy, łuk jest przybliżony.
+
 ## Kutno, Świdnica, Kołobrzeg, Lębork, Ostrołęka, Chełm, Ostrów Wielkopolski
 
 Przewoźnicy nie udostępniają pliku z rozkładem, więc kursy złożono z rozkładów na ich stronach (`narzedzia/miasta/`).

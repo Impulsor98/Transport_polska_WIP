@@ -177,6 +177,72 @@ for t,l in list(st.items()):
     st[t]=l
 if key=='pksjar': # plik ma jedną „linię” na wszystko: dzielimy według końców trasy
     for t,l in st.items(): v=trips[t];trips[t]=((v[0][0],'',' - '.join(sorted((name[l[0][1]],name[l[-1][1]])))),*v[1:])
+# --- przystanki w złym miejscu: dojazd z każdej strony byłby niemożliwy (ponad 85 km/h). Bierzemy dobry punkt o tej samej nazwie albo miejsce między sąsiadami
+def popraw():
+    KT=C.defaultdict(C.Counter);tw=C.defaultdict(list);ruch=[]
+    for s,n in name.items(): tw[n].append(s)
+    for l in st.values():
+        for i,s in enumerate(l):
+            a=l[i-1] if i else None;b=l[i+1] if i+1<len(l) else None
+            KT[s[1]][a and a[1],a and (s[2]-a[3])//60,b and b[1],b and (b[2]-s[3])//60]+=1
+    zle=lambda d,m: d>1.6 and d/(m+1)*60>85
+    def ocena(s,p):
+        z=n=0;L=0
+        for (a,ma,b,mb),c in KT[s].items():
+            for o,m in((a,ma),(b,mb)):
+                if o is None or o==s: continue
+                d=D(pos[o],p);n+=c;z+=c*zle(d,m);L+=c*max(0,d-(m+1)/60*85)
+        return z/max(1,n),L/max(1,n)
+    for _ in range(4):
+        zm=0;K=sorted(((ocena(s,pos[s]),s) for s in list(KT)),key=lambda x:-x[0][1]*(x[0][0]>.45))
+        for (z,L),s in K:
+            z,L=ocena(s,pos[s])
+            if z<=.45: continue
+            kand=[(ocena(q,pos[q]) and ocena(s,pos[q]),D(pos[q],pos[s]),pos[q],'bliźniak') for q in tw[name[s]] if q!=s and D(pos[q],pos[s])>.4]
+            kand=[k for k in kand if k[0][0]<.12]
+            if kand: b=min(kand,key=lambda k:(k[0],k[1]))
+            else:
+                w=[(c,a,b,ma,mb) for (a,ma,b,mb),c in KT[s].items() if a and b and a!=b and D(pos[a],pos[b])/(ma+mb+1)*60<75 and D(pos[a],pos[s])+D(pos[s],pos[b])>1.7*D(pos[a],pos[b])+2]
+                if not w: continue
+                c,a,b_,ma,mb=max(w);t=(ma+.5)/(ma+mb+1);p=(pos[a][0]+(pos[b_][0]-pos[a][0])*t,pos[a][1]+(pos[b_][1]-pos[a][1])*t);o=ocena(s,p)
+                if o[0]>.12: continue
+                b=(o,D(p,pos[s]),p,'między sąsiadami')
+            print(key,'PRZENIESIONY',name[s],'o',round(b[1],1),'km:',b[3]);pos[s]=b[2];zm+=1;ruch.append(s)
+        if not zm: break
+    # w pojedynczym kursie wpisany zły z dwóch przystanków o tej samej nazwie
+    zam=C.Counter()
+    for t,l in st.items():
+        for i,s in enumerate(l):
+            S_=[(l[j][1],m) for j,m in((i-1,(s[2]-l[i-1][3])//60 if i else 0),(i+1,(l[i+1][2]-s[3])//60 if i+1<len(l) else 0)) if 0<=j<len(l)]
+            if len(tw[name[s[1]]])<2 or not any(zle(D(pos[o],pos[s[1]]),m) for o,m in S_): continue
+            k=[(sum(D(pos[o],pos[q]) for o,m in S_),q) for q in tw[name[s[1]]] if D(pos[q],pos[s[1]])>.4 and not any(zle(D(pos[o],pos[q]),m) for o,m in S_)]
+            if k: q=min(k)[1];zam[name[q],round(D(pos[q],pos[s[1]]),1)]+=1;s[1]=q
+    for (n,d_),c in zam.most_common(): print(key,'ZAMIENIONY',n,d_,'km, kursów',c)
+    # koniec trasy nie do osiągnięcia: ucinamy
+    n=0;zu=C.Counter()
+    for t,l in list(st.items()):
+        while len(l)>2 and D(pos[l[0][1]],pos[l[1][1]])/((l[1][2]-l[0][3])//60+1)*60>150 and D(pos[l[0][1]],pos[l[1][1]])>4: zu[name[l[0][1]],name[l[1][1]]]+=1;l.pop(0);n+=1
+        while len(l)>2 and D(pos[l[-1][1]],pos[l[-2][1]])/((l[-1][2]-l[-2][3])//60+1)*60>150 and D(pos[l[-1][1]],pos[l[-2][1]])>4: zu[name[l[-2][1]],name[l[-1][1]]]+=1;l.pop();n+=1
+    if n: print(key,'ucięte niemożliwe końce',n,dict(zu))
+    # skok o ponad 8 km w minutę czy dwie: dane sklejają dwa różne kursy, zostaje dłuższy kawałek
+    for t,l in list(st.items()):
+        c=[i for i in range(1,len(l)) if D(pos[l[i-1][1]],pos[l[i][1]])>8 and D(pos[l[i-1][1]],pos[l[i][1]])/((l[i][2]-l[i-1][3])//60+1)*60>200]
+        if c: q=max((l[a:b] for a,b in zip([0,*c],[*c,len(l)])),key=len);print(key,'SKLEJONY',name[l[c[0]-1][1]],name[l[c[0]][1]],len(l),'→',len(q));l[:]=q
+        if len(l)<2: del st[t]
+    zs=C.Counter()
+    for l in st.values():
+        for a,b in zip(l,l[1:]):
+            if zle(D(pos[a[1]],pos[b[1]]),(b[2]-a[3])//60): zs[name[a[1]],name[b[1]],round(D(pos[a[1]],pos[b[1]]),1),(b[2]-a[3])//60]+=1
+    for k,c in zs.most_common(8): print(key,'SKOK',*k,'x',c)
+if key=='swiecie': # dwa słupki po 4 km od miasta: kładziemy je na drodze między sąsiednimi przystankami
+    for s,n in name.items():
+        if n=='Świecie (Dom Kultury)' and D(pos[s],(-58.8,-157.305))>.8: pos[s]=(-58.8,-157.305);print(key,'POPRAWIONY',n)
+if key=='rybnik': # jedna linia ma w danych współrzędne sprzed 14 km: te same przystanki innych linii stoją dobrze
+    DOB={'Rydułtowy Orłowiec':(-60.1,214.2),'Rydułtowy Piecowska':(-59.98,213.34),'Piece Gimnazjum':(-59.6,212.0),'Gaszowice Rydułtowska':(-59.65,211.33),'Gaszowice UG':(-59.55,210.55),'Jejkowice Centrum':(-56.46,210.98),'Niewiadom Kolonia Helena':(-56.4,212.3)}
+    for s,n in name.items():
+        if n in DOB and D(pos[s],DOB[n])>1.2: d_=sorted((D(pos[q],DOB[n]),q) for q in name if name[q]==n)[0];pos[s]=pos[d_[1]] if d_[0]<.5 else DOB[n];print(key,'POPRAWIONY',n)
+popraw()
+if __import__('os').environ.get('TYLKO'): raise SystemExit
 used={s[1] for l in st.values() for s in l};grp={};G=[];by=C.defaultdict(list)
 for s in used: by[name[s]].append(s)
 for n,l in sorted(by.items()):
@@ -383,6 +449,54 @@ for (no,q),(P,cu,o) in sorted(pre.items(),key=lambda x:-weight[x[0]]):
         if ln>S*3.5+2.5: far.append((round(ln,1),round(S,1),G[u][0],G[v][0]));
         if ln>S*6+(4 if city else 9): L=[snap[u],snap[v]]
         E[k]=L if u<v else L[::-1]
+# odcinek nieprawdopodobnie długi jak na minuty z rozkładu: przy pętlach rzut przystanku trafia w inne okrążenie; szukamy najkrótszego kawałka którejkolwiek trasy
+MI=C.defaultdict(list);LP=C.defaultdict(dict)
+for (no,q,tm),c in runs.items():
+    for u,v,m in zip(q,q[1:],tm): MI[min(u,v),max(u,v)]+=[m]*min(20,sum(bin(x).count('1') for x in c.values()))
+for (no,q),(P,cu,o) in pre.items():
+    for g in q: LP[g][id(P)]=(P,cu)
+def miejsca(P,cu,q,r):
+    """wszystkie przejścia trasy P obok punktu q (do r km): [(pozycja na trasie, odległość)]"""
+    o=[];ost=None
+    for i in range(len(P)-1):
+        if min(P[i][0],P[i+1][0])-r>q[0] or max(P[i][0],P[i+1][0])+r<q[0] or min(P[i][1],P[i+1][1])-r>q[1] or max(P[i][1],P[i+1][1])+r<q[1]: continue
+        d,c,t=segd(q,P[i],P[i+1])
+        if d>r: continue
+        x=cu[i]+t*(cu[i+1]-cu[i])
+        if o and x-ost<.12:
+            if d<o[-1][1]: o[-1]=(x,d)
+        else: o.append((x,d))
+        ost=x
+    return o
+pop=0;ZOST=[]
+def dziwny(ln,S,m): return ln>S*1.35+.25 and ln/(m+1)*60>58 or ln>S*3+.6 and ln/(m+1)*60>38
+for k,L in list(E.items()):
+    u,v=k;S=D(snap[u],snap[v]);ln=cum(L)[-1];l=sorted(MI[k]);m=l[len(l)//2] if l else 99
+    if not dziwny(ln,S,m): continue
+    best=(ln*.85,None)
+    for i,(P,cu) in LP[u].items():
+        if i not in LP[v]: continue
+        A_,B_=miejsca(P,cu,snap[u],.09),miejsca(P,cu,snap[v],.09)
+        for a,da in A_:
+            for b,db in B_:
+                x=abs(b-a)+3*(da+db)
+                if x<best[0]: best=(x,(P,cu,a,b))
+    if best[1]:
+        P,cu,a,b=best[1];r=a>b
+        if r:a,b=b,a
+        j0,j1=bisect.bisect_right(cu,a+.012),bisect.bisect_left(cu,b-.012);z=P[j0:j1]
+        E[k]=dp([snap[u],*(z[::-1] if r else z),snap[v]],.0025);pop+=1;ln=cum(E[k])[-1]
+    if dziwny(ln,S,m): ZOST.append((round(ln,2),round(S,2),m,G[u][0],G[v][0],snap[u],snap[v],use[k],k))
+import sys as _s,os as _o;_s.path.insert(0,'.');from szpic import bez
+LAT=pickle.load(open('../dbg/w_drogi.pkl','rb')) if _o.path.exists('../dbg/w_drogi.pkl') else {};lat=szp=0
+for ln,S,m,nu,nv,pu,pv,_,k in ZOST:
+    L=LAT.get((key,nu,nv,round(pu[0],2),round(pu[1],2),round(pv[0],2),round(pv[1],2)))
+    if L and cum([pu,*L,pv])[-1]<ln*.85: E[k]=dp([pu,*L,pv],.0025);lat+=1
+for k in E:
+    P,n=bez(E[k])
+    if n: E[k]=[E[k][0],*P[1:-1],E[k][-1]];szp+=n
+print(key,'łatki',lat,'ślepe odnogi',szp)
+print(key,'krótsze kawałki',pop,'nadal dziwne',len(ZOST));pickle.dump(ZOST,open(f'../dbg/zost_{key}.pkl','wb'))
 print(key,'odcinki',len(E),round(time.time()-t00))
 # --- równoległe jezdnie w jedną linię (jak w Warszawie)
 CZ=.05
