@@ -1,0 +1,10 @@
+// Nowy Sącz: odjazdy linii 24, 34, 42, 46 w mapie muszą być takie jak w serwisie MPK; zlikwidowanych linii nie ma
+const {chromium}=require('playwright'),fs=require('fs');const S='/sciezka/robocza/ns2/ns/';
+(async()=>{const b=await chromium.launch();const p=await b.newPage();p.on('pageerror',e=>console.log('ERR',e.message));
+const src=fs.readFileSync('/home/user/mapa-kolejowa/app.js','utf8').trimEnd(),cut=src.indexOf('function useTimetable(){');await p.route('**/app.js*',r=>r.fulfill({contentType:'text/javascript; charset=utf-8',body:src.slice(0,cut)+'self.__e=s=>eval(s);\n'+src.slice(cut)}));await p.goto('file:///home/user/mapa-kolejowa/index.html');await p.waitForFunction(()=>self.__e&&__e('T'),null,{timeout:20000});await p.waitForTimeout(1000);
+const r=await p.evaluate(async()=>{const g=self.__e,P=g('PK').find(x=>x.k==='nowysacz');await g('packLoad')([P],true);const T=g('T'),o={};const d0=g('dayOf')(g('nowMin')());
+ for(const[n,d]of[['rob',d0+2],['sob',d0+7],['nd',d0+1],['swieto',d0+4]]){const k=g('realDay')(d);T.trip.run.forEach((r,t)=>{if(!r)return;const po=T.poc[r.g];if(!(r.S.st[0]>=0)||!P.ids.includes(r.S.st[0]))return;if(T.ag[po[0]][0]!=='BUS'&&!r.bus)return;if(T.trip.mask[t]>>>k&1){const s=(o[po[1]]=o[po[1]]||{});(s[n]=s[n]||[]).push(T.trip.st[t]+r.dep[0])}})}return[d0,o]});
+console.log('dzień',r[0],'linie',Object.keys(r[1]).sort((a,b)=>a-b).join(' '));
+const src2={};for(const f of fs.readdirSync(S)){const d=JSON.parse(fs.readFileSync(S+f));const q=src2[d.name]={rob:[],sob:[],nd:[],swieto:[]};for(const v of d.variants)for(const x of v.runs){if(x.is_monday)q.rob.push(x.start_time);if(x.is_saturday)q.sob.push(x.start_time);if(x.is_sunday){q.nd.push(x.start_time);q.swieto.push(x.start_time)}}}
+let zle=0;for(const l in src2)for(const n of['rob','sob','nd','swieto']){const a=src2[l][n].sort((x,y)=>x-y),c=((r[1][l]||{})[n]||[]).sort((x,y)=>x-y);if(a.length!==c.length||a.some((x,i)=>Math.abs(x-c[i])>15)){zle++;console.log('różnica',l,n,a.length,c.length)}}
+console.log('linii',Object.keys(src2).length,'różnic',zle);await b.close()})();

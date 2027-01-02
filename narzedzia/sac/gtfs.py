@@ -1,10 +1,9 @@
-# Nowy Sącz: przebiegi kursów z serwisu MPK → GTFS. Od 1.01.2027 według komunikatu: linie 19, 33, 39, 49 znikają,
-# a 34, 42 i 46 mają nowy rozkład, którego przewoźnik jeszcze nie pokazuje, więc od tego dnia ich nie ma na mapie.
+# Nowy Sącz: przebiegi kursów z serwisu MPK → GTFS. Rozkład nr 87, ważny od 1.01 do 3.02.2027.
 import json,glob,csv,io,zipfile,sys,collections as C
 from datetime import date,timedelta
 S='/sciezka/robocza/';DNI=[date(2026,12,28)+timedelta(i) for i in range(35)];NR=date(2027,1,1)
-KON={'19','33','39','49','34','42','46'};ST={};R=[];SV={}
-for f in sorted(glob.glob(S+'m3/ns/*.json')):
+ST={};ID={};R=[];SV={}
+for f in sorted(glob.glob(S+'ns2/ns/*.json')):
     d=json.load(open(f))
     for v in d['variants']:
         for r in v['runs']:
@@ -12,15 +11,12 @@ for f in sorted(glob.glob(S+'m3/ns/*.json')):
             for x in s:
                 t+=x['stop_time']/60
                 if x['name'].startswith('granica '):continue # granice stref, nie przystanki
-                ST[x['id']]=(x['name'],float(x['latitude']),float(x['longitude']),x['number']);l.append((x['id'],round(t)))
+                i=ID.setdefault((x['number'],x['name']),len(ID)+1);ST[i]=(x['name'],float(x['latitude']),float(x['longitude']),x['number']);l.append((i,round(t)))
             assert abs(t-r['start_time']-r['total_time'])<=1,(d['name'],r['name'])
             dn=[r['is_'+q] for q in('monday','tuesday','wednesday','thursday','friday','saturday','sunday')]
-            if d['name']=='3' and r['name'] in('3/R/66','3/R/67'):dn=[0,0,0,0,1,0,0] # przypis: kursuje tylko w piątek
-            k=(tuple(dn),d['name'] in KON);R.append((d['name'],SV.setdefault(k,len(SV)),l))
+            k=tuple(dn);R.append((d['name'],SV.setdefault(k,len(SV)),l))
 def jedzie(k,d):
-    dn,kon=k
-    if kon and d>=NR:return False
-    return dn[6 if d in(NR,date(2027,1,6)) else d.weekday()]
+    return d>=NR and k[6 if d in(NR,date(2027,1,6)) else d.weekday()]
 z=zipfile.ZipFile(S+'pks/z/nowysacz.zip','w',zipfile.ZIP_DEFLATED)
 def zap(f,h,w): b=io.StringIO();c=csv.writer(b);c.writerow(h);c.writerows(w);z.writestr(f,b.getvalue())
 T=lambda t:f'{t//60:02}:{t%60:02}:00'

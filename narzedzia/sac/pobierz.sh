@@ -1,1 +1,1 @@
-for i in $(python3 -I -c "import json;print(*[l['id'] for l in json.load(open('ns_active.json'))['lines']])"); do [ -s ns/$i.json ] || curl -s -m 60 -o ns/$i.json https://www.mpk.nowysacz.pl/wp-json/mpk/v1/timetable/line/$i; sleep .3; done; echo GOTOWE
+for i in $(python3 -I -c "import json;print(*[l['id'] for l in json.load(open('active.json'))['lines']])"); do [ -s ns/$i.json ] || curl -s -m 60 -o ns/$i.json https://www.mpk.nowysacz.pl/wp-json/mpk/v1/timetable/line/$i; sleep .3; done; echo GOTOWE
